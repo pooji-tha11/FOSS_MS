@@ -1,0 +1,319 @@
+import { useState } from "react";
+import { Link, NavLink, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext.jsx";
+import BrandMark from "./BrandMark.jsx";
+
+const MEMBER_NAV = [
+  { to: "/dashboard", icon: "dashboard", label: "Dashboard" },
+  { to: "/projects", icon: "folder_open", label: "Projects", soon: true },
+  { to: "/my-tasks", icon: "check_circle", label: "My Tasks", soon: true },
+  { to: "/sprints", icon: "sprint", label: "Sprints", soon: true },
+  { to: "/tickets", icon: "confirmation_number", label: "Tickets", soon: true },
+  { to: "/team", icon: "group", label: "Team Directory", soon: true },
+  { to: "/notifications", icon: "notifications", label: "Notifications", soon: true },
+  { to: "/profile", icon: "person", label: "Profile", soon: true },
+  { to: "/help", icon: "help", label: "Help and Contact", soon: true },
+];
+
+const ADMIN_NAV = [
+  { to: "/admin/members", icon: "manage_accounts", label: "Members Management" },
+  { to: "/admin/roles", icon: "admin_panel_settings", label: "Roles and Permissions" },
+  { to: "/admin/projects", icon: "workspaces", label: "All Projects", soon: true },
+  { to: "/admin/tickets", icon: "inbox", label: "All Tickets", soon: true },
+  { to: "/admin/audit-log", icon: "history", label: "Audit Log" },
+  { to: "/admin/settings", icon: "settings", label: "Settings", soon: true },
+];
+
+function getInitials(name = "") {
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0].toUpperCase())
+    .join("") || "FC";
+}
+
+export default function AppShell({ children, breadcrumb }) {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [collapsed, setCollapsed] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+
+  const isAdmin = user?.role === "club_admin";
+  const initials = getInitials(user?.full_name);
+
+  async function handleLogout() {
+    await logout();
+    navigate("/login");
+  }
+
+  return (
+    <div className="min-h-screen flex bg-page-bg">
+      {/* Dark Near-Black Sidebar */}
+      <aside
+        className={`${
+          collapsed ? "w-16" : "w-60"
+        } shrink-0 bg-near-black text-on-dark min-h-screen flex flex-col justify-between transition-[width] duration-state-change`}
+      >
+        <div>
+          <div className="h-16 px-4 flex items-center justify-between border-b border-charcoal">
+            <Link to="/dashboard" className="flex items-center gap-2.5 overflow-hidden">
+              <BrandMark size={28} />
+              {!collapsed && (
+                <span className="font-title text-title-md text-on-dark whitespace-nowrap">
+                  FOSS Club
+                </span>
+              )}
+            </Link>
+            <button
+              type="button"
+              onClick={() => setCollapsed((c) => !c)}
+              aria-label="Collapse sidebar"
+              className="inline-flex items-center justify-center w-8 h-8 rounded-sm text-on-dark-muted hover:text-on-dark hover:bg-charcoal transition-colors duration-state-change"
+            >
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                dock_to_right
+              </span>
+            </button>
+          </div>
+
+          <nav aria-label="Main navigation" className="px-2 py-4 flex flex-col gap-0.5">
+            {MEMBER_NAV.map((item) =>
+              item.soon ? (
+                <span
+                  key={item.to}
+                  title={collapsed ? item.label : "Coming in next step"}
+                  className="flex items-center gap-3 px-3 py-2 rounded-sm border-l-2 border-transparent text-on-dark-muted/60 cursor-not-allowed"
+                >
+                  <span className="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">
+                    {item.icon}
+                  </span>
+                  {!collapsed && (
+                    <span className="font-label text-label-lg whitespace-nowrap">{item.label}</span>
+                  )}
+                </span>
+              ) : (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 px-3 py-2 rounded-sm border-l-2 transition-colors duration-state-change ${
+                      isActive
+                        ? "border-foss-green bg-charcoal text-on-dark"
+                        : "border-transparent text-on-dark-muted hover:text-on-dark hover:bg-charcoal"
+                    }`
+                  }
+                >
+                  <span className="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">
+                    {item.icon}
+                  </span>
+                  {!collapsed && (
+                    <span className="font-label text-label-lg whitespace-nowrap">{item.label}</span>
+                  )}
+                </NavLink>
+              )
+            )}
+
+            {isAdmin && (
+              <>
+                <div className="mt-4 mb-1 px-3">
+                  {!collapsed && (
+                    <span className="font-label text-label-sm text-on-dark-muted uppercase tracking-wider">
+                      Admin
+                    </span>
+                  )}
+                </div>
+                {ADMIN_NAV.map((item) =>
+                  item.soon ? (
+                    <span
+                      key={item.to}
+                      title={collapsed ? item.label : "Coming in next step"}
+                      className="flex items-center gap-3 px-3 py-2 rounded-sm border-l-2 border-transparent text-on-dark-muted/60 cursor-not-allowed"
+                    >
+                      <span className="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">
+                        {item.icon}
+                      </span>
+                      {!collapsed && (
+                        <span className="font-label text-label-lg whitespace-nowrap">{item.label}</span>
+                      )}
+                    </span>
+                  ) : (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      className={({ isActive }) =>
+                        `flex items-center gap-3 px-3 py-2 rounded-sm border-l-2 transition-colors duration-state-change ${
+                          isActive
+                            ? "border-foss-green bg-charcoal text-on-dark"
+                            : "border-transparent text-on-dark-muted hover:text-on-dark hover:bg-charcoal"
+                        }`
+                      }
+                    >
+                      <span className="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">
+                        {item.icon}
+                      </span>
+                      {!collapsed && (
+                        <span className="font-label text-label-lg whitespace-nowrap">{item.label}</span>
+                      )}
+                    </NavLink>
+                  )
+                )}
+              </>
+            )}
+          </nav>
+        </div>
+
+        {/* Bottom User Card + Log out */}
+        <div className="p-3 border-t border-charcoal flex flex-col gap-2">
+          <div className="flex items-center gap-2.5 px-2 py-1.5">
+            <div className="w-8 h-8 rounded-full bg-foss-green text-on-dark flex items-center justify-center font-label text-label-sm shrink-0">
+              {initials}
+            </div>
+            {!collapsed && (
+              <div className="min-w-0">
+                <p className="font-label text-label-sm text-on-dark truncate">{user?.full_name}</p>
+                <p className="font-body text-[11px] text-on-dark-muted truncate">
+                  {user?.role_display_name}
+                </p>
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex items-center gap-3 px-3 py-2 rounded-sm text-on-dark-muted hover:text-on-dark hover:bg-charcoal transition-colors duration-state-change w-full text-left"
+          >
+            <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">
+              logout
+            </span>
+            {!collapsed && <span className="font-label text-label-sm">Log out</span>}
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* White Topbar */}
+        <header className="h-16 bg-surface border-b border-border-subtle px-6 flex items-center justify-between gap-4 shrink-0">
+          <div className="flex items-center gap-4 flex-1 max-w-xl">
+            <div className="relative flex-1 max-w-sm">
+              <span
+                className="material-symbols-outlined text-[18px] text-muted-text absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              >
+                search
+              </span>
+              <input
+                type="search"
+                aria-label="Global search"
+                placeholder="Search tasks, sprints, tickets..."
+                className="w-full pl-9 pr-3 py-1.5 rounded-sm bg-page-bg border border-border-subtle text-body-sm text-on-surface placeholder:text-muted-text focus:outline-none focus:border-foss-green"
+              />
+            </div>
+            {breadcrumb && (
+              <span className="hidden md:inline-block font-label text-label-sm text-muted-text">
+                {breadcrumb}
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3">
+            {isAdmin && (
+              <span className="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full bg-foss-green-tint text-near-black font-label text-label-sm">
+                Club Admin
+              </span>
+            )}
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setCreateOpen((o) => !o)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-foss-green text-on-dark hover:bg-foss-green-hover transition-colors duration-state-change"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                  add
+                </span>
+                <span className="font-label text-label-sm">Create</span>
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                  expand_more
+                </span>
+              </button>
+              {createOpen && (
+                <div className="absolute right-0 mt-1.5 w-44 bg-surface border border-border-subtle rounded shadow-md py-1 z-30">
+                  <button
+                    type="button"
+                    onClick={() => setCreateOpen(false)}
+                    className="w-full px-3 py-2 text-left text-body-sm text-muted-text hover:bg-page-bg flex items-center gap-2"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">task_alt</span>
+                    New Task (Phase 2)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCreateOpen(false)}
+                    className="w-full px-3 py-2 text-left text-body-sm text-muted-text hover:bg-page-bg flex items-center gap-2"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">confirmation_number</span>
+                    New Ticket (Phase 3)
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              aria-label="Notifications"
+              className="relative inline-flex items-center justify-center w-9 h-9 rounded-sm text-body-text hover:bg-page-bg"
+            >
+              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+                notifications
+              </span>
+              <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-foss-green text-on-dark text-[10px] font-mono flex items-center justify-center">
+                3
+              </span>
+            </button>
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setUserMenuOpen((o) => !o)}
+                aria-label="User menu"
+                className="inline-flex items-center gap-1.5 px-2 py-1 rounded-sm hover:bg-page-bg"
+              >
+                <div className="w-7 h-7 rounded-full bg-near-black text-on-dark flex items-center justify-center font-label text-[11px]">
+                  {initials}
+                </div>
+                <span className="material-symbols-outlined text-[16px] text-muted-text" aria-hidden="true">
+                  expand_more
+                </span>
+              </button>
+              {userMenuOpen && (
+                <div className="absolute right-0 mt-1.5 w-48 bg-surface border border-border-subtle rounded shadow-md py-1 z-30">
+                  <div className="px-3 py-2 border-b border-border-subtle">
+                    <p className="font-label text-label-sm text-on-surface truncate">
+                      {user?.full_name}
+                    </p>
+                    <p className="font-body text-[12px] text-muted-text truncate">{user?.email}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="w-full px-3 py-2 text-left text-body-sm text-status-red hover:bg-status-red-tint flex items-center gap-2"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">logout</span>
+                    Log out
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 p-6 max-w-7xl w-full mx-auto flex flex-col gap-6">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}
