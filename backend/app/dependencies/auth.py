@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession, joinedload
 
 from app.database import get_db
-from app.models import RolePermission, Session, User
+from app.models import ClubSettings, RolePermission, Session, User
 from app.services.auth import SESSION_COOKIE_NAME, hash_token, utcnow
 
 
@@ -56,6 +56,14 @@ def get_current_session_and_user(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Account is not active.",
         )
+
+    if user.role.name != "club_admin":
+        cfg = db.get(ClubSettings, 1)
+        if cfg is not None and cfg.maintenance_mode:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Portal is currently in maintenance mode.",
+            )
 
     session_row.last_seen_at = now
     db.commit()

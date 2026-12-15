@@ -2,13 +2,18 @@
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.orm import Session as DbSession
 
 from app.config import settings
+from app.database import get_db
+from app.models import ClubSettings
 from app.routers.audit_logs import router as audit_logs_router
 from app.routers.auth import router as auth_router
+from app.routers.club_settings import router as club_settings_router
 from app.routers.members import router as members_router
+from app.routers.profile import router as profile_router
 from app.routers.roles import router as roles_router
 
 
@@ -47,9 +52,22 @@ app.include_router(auth_router)
 app.include_router(members_router)
 app.include_router(roles_router)
 app.include_router(audit_logs_router)
+app.include_router(profile_router)
+app.include_router(club_settings_router)
 
 
 @app.get("/api/v1/health")
 def health_check() -> dict[str, str]:
     """Basic health check endpoint."""
     return {"status": "ok"}
+
+
+@app.get("/api/v1/status")
+def system_status(db: DbSession = Depends(get_db)) -> dict:
+    """Public maintenance status endpoint used by the SPA shell."""
+    cfg = db.get(ClubSettings, 1)
+    return {
+        "status": "ok",
+        "maintenance_mode": bool(cfg.maintenance_mode) if cfg else False,
+        "maintenance_eta_utc": (cfg.maintenance_eta_utc or "") if cfg else "",
+    }

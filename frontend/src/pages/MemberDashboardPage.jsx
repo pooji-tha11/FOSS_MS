@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import AppShell from "../components/AppShell.jsx";
+import DashboardSkeleton from "../components/DashboardSkeleton.jsx";
 import StatCard from "../components/StatCard.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -40,10 +41,31 @@ const ANNOUNCEMENTS = [
 export default function MemberDashboardPage() {
   const { user } = useAuth();
   const [tasks, setTasks] = useState(INITIAL_TASKS);
+  const [loadingDash, setLoadingDash] = useState(true);
   const firstName = user?.full_name?.split(" ")[0] || "Member";
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/v1/status", { credentials: "include" })
+      .catch(() => null)
+      .finally(() => {
+        if (!cancelled) setLoadingDash(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   function toggleTask(id) {
     setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
+  }
+
+  if (loadingDash) {
+    return (
+      <AppShell breadcrumb="Dashboard">
+        <DashboardSkeleton />
+      </AppShell>
+    );
   }
 
   return (

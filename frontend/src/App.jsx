@@ -1,34 +1,51 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import { AdminRoute, ProtectedRoute } from "./components/ProtectedRoute.jsx";
 import { AuthProvider } from "./context/AuthContext.jsx";
 import AccessDeniedPage from "./pages/AccessDeniedPage.jsx";
 import AuditLogPage from "./pages/AuditLogPage.jsx";
+import ClubSettingsPage from "./pages/ClubSettingsPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
+import MaintenancePage from "./pages/MaintenancePage.jsx";
 import MemberDashboardPage from "./pages/MemberDashboardPage.jsx";
 import MembersManagementPage from "./pages/MembersManagementPage.jsx";
+import MyProfilePage from "./pages/MyProfilePage.jsx";
+import NotFoundPage from "./pages/NotFoundPage.jsx";
+import ProfileSetupWizardPage from "./pages/ProfileSetupWizardPage.jsx";
 import RolesPermissionsPage from "./pages/RolesPermissionsPage.jsx";
+import ServerErrorPage from "./pages/ServerErrorPage.jsx";
+import SessionExpiredPage from "./pages/SessionExpiredPage.jsx";
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/403" element={<AccessDeniedPage />} />
+    <ErrorBoundary>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/403" element={<AccessDeniedPage />} />
+            <Route path="/500" element={<ServerErrorPage />} />
+            <Route path="/session-expired" element={<SessionExpiredPage />} />
+            <Route path="/maintenance" element={<MaintenancePage />} />
 
-          <Route element={<ProtectedRoute />}>
-            <Route path="/dashboard" element={<MemberDashboardPage />} />
-          </Route>
+            <Route element={<ProtectedRoute />}>
+              <Route path="/onboarding/profile" element={<ProfileSetupWizardPage />} />
+              <Route path="/dashboard" element={<MemberDashboardPage />} />
+              <Route path="/profile" element={<MyProfilePage />} />
+            </Route>
 
-          <Route element={<AdminRoute />}>
-            <Route path="/admin/members" element={<MembersManagementPage />} />
-            <Route path="/admin/roles" element={<RolesPermissionsPage />} />
-            <Route path="/admin/audit-log" element={<AuditLogPage />} />
-          </Route>
+            <Route element={<AdminRoute />}>
+              <Route path="/admin/members" element={<MembersManagementPage />} />
+              <Route path="/admin/roles" element={<RolesPermissionsPage />} />
+              <Route path="/admin/audit-log" element={<AuditLogPage />} />
+              <Route path="/admin/settings" element={<ClubSettingsPage />} />
+            </Route>
 
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

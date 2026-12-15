@@ -30,7 +30,16 @@ export async function apiFetch(url, options = {}) {
         : Array.isArray(data.detail)
           ? data.detail.map((d) => d.msg).join(", ")
           : "Request failed.";
-    throw new Error(detail);
+
+    if (res.status === 401 && /expired|revoked/i.test(detail)) {
+      window.dispatchEvent(new CustomEvent("foss:session-expired"));
+    } else if (res.status === 503) {
+      window.dispatchEvent(new CustomEvent("foss:maintenance"));
+    }
+
+    const err = new Error(detail);
+    err.status = res.status;
+    throw err;
   }
   return data;
 }

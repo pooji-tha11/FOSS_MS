@@ -14,7 +14,7 @@ from app.dependencies.auth import (
     get_current_user,
     require_club_admin,
 )
-from app.models import Invitation, RolePermission, Session, User
+from app.models import ClubSettings, Invitation, RolePermission, Session, User
 from app.services.auth import (
     clear_session_cookies,
     create_user_session,
@@ -147,6 +147,14 @@ def dev_login(
             detail=f"Account is {user.status}.",
         )
 
+    if user.role.name != "club_admin":
+        cfg = db.get(ClubSettings, 1)
+        if cfg is not None and cfg.maintenance_mode:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Portal is currently in maintenance mode.",
+            )
+
     session_token, csrf_token, _ = create_user_session(db, user, request)
     log_audit(
         db,
@@ -169,6 +177,7 @@ def dev_login(
             "role": user.role.name,
             "role_display_name": user.role.display_name,
             "status": user.status,
+            "onboarding_completed": user.onboarding_completed,
         }
     }
 
@@ -189,6 +198,7 @@ def get_me(
         "role": user.role.name,
         "role_display_name": user.role.display_name,
         "status": user.status,
+        "onboarding_completed": user.onboarding_completed,
         "permissions": {
             p.resource: {
                 "view": p.can_view,

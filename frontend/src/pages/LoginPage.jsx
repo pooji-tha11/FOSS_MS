@@ -4,7 +4,7 @@ import BrandMark from "../components/BrandMark.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 
 export default function LoginPage() {
-  const { user, loginWithDev } = useAuth();
+  const { user, maintenance, loginWithDev } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState("");
@@ -14,7 +14,10 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
 
   if (user) {
-    return <Navigate to="/dashboard" replace />;
+    if (maintenance?.maintenance_mode && user.role !== "club_admin") {
+      return <Navigate to="/maintenance" replace />;
+    }
+    return <Navigate to={user.onboarding_completed ? "/dashboard" : "/onboarding/profile"} replace />;
   }
 
   async function handleSubmit(e) {
@@ -22,9 +25,17 @@ export default function LoginPage() {
     setError("");
     setSubmitting(true);
     try {
-      await loginWithDev(email, password);
-      navigate("/dashboard");
+      const signedInUser = await loginWithDev(email, password);
+      if (signedInUser && !signedInUser.onboarding_completed) {
+        navigate("/onboarding/profile");
+      } else {
+        navigate("/dashboard");
+      }
     } catch (err) {
+      if (err.status === 503) {
+        navigate("/maintenance");
+        return;
+      }
       setError(err.message || "Incorrect email or password");
     } finally {
       setSubmitting(false);
@@ -89,6 +100,12 @@ export default function LoginPage() {
               Sign in with your club email to continue.
             </p>
           </div>
+
+          {maintenance?.maintenance_mode && (
+            <div className="p-3.5 rounded-sm bg-status-amber-tint border border-status-amber text-near-black text-body-sm">
+              Portal maintenance mode is active. Only Club Admins can sign in right now.
+            </div>
+          )}
 
           {error && (
             <div

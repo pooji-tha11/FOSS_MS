@@ -11,7 +11,7 @@ const MEMBER_NAV = [
   { to: "/tickets", icon: "confirmation_number", label: "Tickets", soon: true },
   { to: "/team", icon: "group", label: "Team Directory", soon: true },
   { to: "/notifications", icon: "notifications", label: "Notifications", soon: true },
-  { to: "/profile", icon: "person", label: "Profile", soon: true },
+  { to: "/profile", icon: "person", label: "Profile" },
   { to: "/help", icon: "help", label: "Help and Contact", soon: true },
 ];
 
@@ -21,7 +21,7 @@ const ADMIN_NAV = [
   { to: "/admin/projects", icon: "workspaces", label: "All Projects", soon: true },
   { to: "/admin/tickets", icon: "inbox", label: "All Tickets", soon: true },
   { to: "/admin/audit-log", icon: "history", label: "Audit Log" },
-  { to: "/admin/settings", icon: "settings", label: "Settings", soon: true },
+  { to: "/admin/settings", icon: "settings", label: "Settings" },
 ];
 
 function getInitials(name = "") {
