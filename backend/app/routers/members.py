@@ -1,6 +1,7 @@
 """Admin Members Management routes: list/filter, invite, edit role, suspend/reactivate, remove."""
 
 from datetime import timedelta
+import json
 import secrets
 from typing import Literal, Optional
 
@@ -11,7 +12,7 @@ from sqlalchemy.orm import Session as DbSession, joinedload
 
 from app.database import get_db
 from app.dependencies.auth import require_club_admin, require_permission
-from app.models import AuditLog, Invitation, NotificationPreference, Role, Session, User
+from app.models import AuditLog, Invitation, NotificationPreference, Project, ProjectMember, Role, Session, User
 from app.services.auth import hash_token, log_audit, utcnow, verify_csrf
 from app.services.email import send_invitation_email
 
@@ -23,6 +24,7 @@ class InviteMembersRequest(BaseModel):
 
     emails: list[str]
     role: Literal["member", "club_admin"] = "member"
+    project_ids: list[int] = []
     personal_message: Optional[str] = None
 
     @field_validator("emails")
@@ -44,12 +46,20 @@ class InviteMembersRequest(BaseModel):
         return cleaned
 
 
+class MemberProjectAssignment(BaseModel):
+    """Project assignment on Edit Member."""
+
+    project_id: int
+    project_role: Literal["project_lead", "maintainer", "contributor"] = "contributor"
+
+
 class EditMemberRequest(BaseModel):
-    """Update a member's portal role, active/suspended status, or display name."""
+    """Update a member's portal role, active/suspended status, display name, or project memberships."""
 
     role: Optional[Literal["member", "club_admin"]] = None
     status: Optional[Literal["active", "suspended"]] = None
     full_name: Optional[str] = None
+    project_memberships: Optional[list[MemberProjectAssignment]] = None
 
 
 class BulkMemberActionRequest(BaseModel):
@@ -79,7 +89,13 @@ def _next_public_id(db: DbSession) -> str:
     return f"USR-{candidate:03d}"
 
 
-def _serialize_member(user: User) -> dict:
+def _serialize_member(db: DbSession, user: User) -> dict:
+    pms = db.scalars(
+        select(ProjectMember)
+        .options(joinedload(ProjectMember.project))
+        .where(ProjectMember.user_id == user.id)
+        .order_by(ProjectMember.id.asc())
+    ).all()
     return {
         "id": user.id,
         "public_id": user.public_id,
@@ -88,7 +104,16 @@ def _serialize_member(user: User) -> dict:
         "role": user.role.name,
         "role_display_name": user.role.display_name,
         "status": user.status,
-        "projects_count": 0,  # Projects arrive in Phase 2
+        "projects_count": len(pms),
+        "projects": [
+            {
+                "project_id": pm.project_id,
+                "key": pm.project.key if pm.project else "",
+                "name": pm.project.name if pm.project else "",
+                "project_role": pm.project_role,
+            }
+            for pm in pms
+        ],
         "last_active_at": user.last_active_at.isoformat() if user.last_active_at else None,
         "created_at": user.created_at.isoformat() if user.created_at else None,
     }
@@ -131,7 +156,7 @@ def list_members(
 
     users = db.scalars(stmt.order_by(User.id.asc())).all()
     return {
-        "items": [_serialize_member(u) for u in users],
+        "items": [_serialize_member(db, u) for u in users],
         "total": len(users),
         "active_admin_count": _active_admin_count(db),
     }
@@ -200,6 +225,19 @@ def invite_members(
             )
 
         raw_token = secrets.token_urlsafe(32)
+        valid_project_ids: list[int] = []
+        if payload.project_ids:
+            projs = db.scalars(select(Project).where(Project.id.in_(payload.project_ids))).all()
+            valid_project_ids = [p.id for p in projs]
+            for pid in valid_project_ids:
+                existing_pm = db.scalar(
+                    select(ProjectMember).where(
+                        ProjectMember.project_id == pid, ProjectMember.user_id == user.id
+                    )
+                )
+                if existing_pm is None:
+                    db.add(ProjectMember(project_id=pid, user_id=user.id, project_role="contributor"))
+
         db.add(
             Invitation(
                 email=email,
@@ -207,6 +245,7 @@ def invite_members(
                 role_id=target_role.id,
                 invited_by_id=admin.id,
                 personal_message=payload.personal_message,
+                preset_project_ids_json=json.dumps(valid_project_ids) if valid_project_ids else None,
                 status="pending",
                 expires_at=expires_at,
             )
@@ -228,7 +267,8 @@ def invite_members(
             invite_token=raw_token,
             personal_message=payload.personal_message,
         )
-        invited_items.append(_serialize_member(user))
+        db.flush()
+        invited_items.append(_serialize_member(db, user))
 
     db.commit()
     return {"invited": invited_items}
@@ -335,9 +375,54 @@ def edit_member(
             ip_address=ip_address,
         )
 
+    if payload.project_memberships is not None:
+        current_pms = db.scalars(
+            select(ProjectMember)
+            .options(joinedload(ProjectMember.project))
+            .where(ProjectMember.user_id == user.id)
+        ).all()
+        desired_map = {pm.project_id: pm.project_role for pm in payload.project_memberships}
+
+        for cur_pm in current_pms:
+            if cur_pm.project_role == "project_lead":
+                new_role_on_proj = desired_map.get(cur_pm.project_id)
+                if new_role_on_proj != "project_lead":
+                    lead_count = (
+                        db.scalar(
+                            select(func.count(ProjectMember.id)).where(
+                                ProjectMember.project_id == cur_pm.project_id,
+                                ProjectMember.project_role == "project_lead",
+                            )
+                        )
+                        or 0
+                    )
+                    if lead_count <= 1:
+                        proj_label = cur_pm.project.key if cur_pm.project else cur_pm.project_id
+                        raise HTTPException(
+                            status_code=status.HTTP_409_CONFLICT,
+                            detail=f"Cannot remove or demote the last Project Lead on project {proj_label}.",
+                        )
+
+        db.execute(delete(ProjectMember).where(ProjectMember.user_id == user.id))
+        for pid, prole in desired_map.items():
+            proj = db.get(Project, pid)
+            if proj is None:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Unknown project id {pid}.")
+            db.add(ProjectMember(project_id=pid, user_id=user.id, project_role=prole))
+        log_audit(
+            db,
+            actor=admin,
+            actor_label=admin.full_name,
+            action_type="project_sprint",
+            action_name="Project Memberships Updated",
+            target_ref=f"{user.public_id} · {user.email}",
+            summary=f"Updated project memberships for {user.email}",
+            ip_address=ip_address,
+        )
+
     db.commit()
     db.refresh(user)
-    return {"member": _serialize_member(user)}
+    return {"member": _serialize_member(db, user)}
 
 
 @router.post("/bulk")
@@ -430,7 +515,7 @@ def bulk_member_action(
                     summary=f"Bulk reactivated member {u.email}",
                     ip_address=ip_address,
                 )
-        updated.append(_serialize_member(u))
+        updated.append(_serialize_member(db, u))
 
     db.commit()
     return {"items": updated}
@@ -455,6 +540,29 @@ def remove_member(
             status_code=status.HTTP_409_CONFLICT,
             detail="Cannot remove the last active Club Admin.",
         )
+
+    # Guard against removing the last Project Lead of any project
+    user_lead_pms = db.scalars(
+        select(ProjectMember)
+        .options(joinedload(ProjectMember.project))
+        .where(ProjectMember.user_id == user.id, ProjectMember.project_role == "project_lead")
+    ).all()
+    for pm in user_lead_pms:
+        lead_count = (
+            db.scalar(
+                select(func.count(ProjectMember.id)).where(
+                    ProjectMember.project_id == pm.project_id,
+                    ProjectMember.project_role == "project_lead",
+                )
+            )
+            or 0
+        )
+        if lead_count <= 1:
+            proj_key = pm.project.key if pm.project else str(pm.project_id)
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Cannot remove user because they are the last Project Lead on project {proj_key}.",
+            )
 
     ip_address = request.client.host if request.client else None
     target_ref = f"{user.public_id} · {user.email}"

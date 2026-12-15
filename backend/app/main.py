@@ -14,6 +14,8 @@ from app.routers.auth import router as auth_router
 from app.routers.club_settings import router as club_settings_router
 from app.routers.members import router as members_router
 from app.routers.profile import router as profile_router
+from app.routers.projects import admin_router as admin_projects_router
+from app.routers.projects import router as projects_router
 from app.routers.roles import router as roles_router
 
 
@@ -54,6 +56,8 @@ app.include_router(roles_router)
 app.include_router(audit_logs_router)
 app.include_router(profile_router)
 app.include_router(club_settings_router)
+app.include_router(projects_router)
+app.include_router(admin_projects_router)
 
 
 @app.get("/api/v1/health")

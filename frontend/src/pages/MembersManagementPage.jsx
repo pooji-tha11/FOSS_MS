@@ -278,6 +278,7 @@ export default function MembersManagementPage() {
               <th className="py-3 px-4">Member</th>
               <th className="py-3 px-4">Email</th>
               <th className="py-3 px-4">Role</th>
+              <th className="py-3 px-4">Projects</th>
               <th className="py-3 px-4">Last active</th>
               <th className="py-3 px-4">Status</th>
               <th className="py-3 px-4 text-right">Actions</th>
@@ -286,13 +287,13 @@ export default function MembersManagementPage() {
           <tbody className="divide-y divide-border-subtle font-body text-body-md">
             {loading ? (
               <tr>
-                <td colSpan={7} className="py-8 text-center text-muted-text">
+                <td colSpan={8} className="py-8 text-center text-muted-text">
                   Loading members...
                 </td>
               </tr>
             ) : members.length === 0 ? (
               <tr>
-                <td colSpan={7} className="py-8 text-center text-muted-text">
+                <td colSpan={8} className="py-8 text-center text-muted-text">
                   No members match the current filters.
                 </td>
               </tr>
@@ -329,6 +330,7 @@ export default function MembersManagementPage() {
                     </td>
                     <td className="py-3 px-4 text-muted-text">{m.email}</td>
                     <td className="py-3 px-4 text-on-surface">{m.role_display_name}</td>
+                    <td className="py-3 px-4 tabular-nums text-muted-text">{m.projects_count}</td>
                     <td className="py-3 px-4 text-muted-text">{formatLastActive(m.last_active_at)}</td>
                     <td className="py-3 px-4">
                       <StatusBadge label={badge.label} variant={badge.variant} />

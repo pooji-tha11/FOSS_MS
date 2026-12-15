@@ -3,15 +3,20 @@ import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import { AdminRoute, ProtectedRoute } from "./components/ProtectedRoute.jsx";
 import { AuthProvider } from "./context/AuthContext.jsx";
 import AccessDeniedPage from "./pages/AccessDeniedPage.jsx";
+import AllProjectsAdminPage from "./pages/AllProjectsAdminPage.jsx";
 import AuditLogPage from "./pages/AuditLogPage.jsx";
 import ClubSettingsPage from "./pages/ClubSettingsPage.jsx";
+import CreateEditProjectPage from "./pages/CreateEditProjectPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import MaintenancePage from "./pages/MaintenancePage.jsx";
 import MemberDashboardPage from "./pages/MemberDashboardPage.jsx";
 import MembersManagementPage from "./pages/MembersManagementPage.jsx";
 import MyProfilePage from "./pages/MyProfilePage.jsx";
+import MyProjectsPage from "./pages/MyProjectsPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
 import ProfileSetupWizardPage from "./pages/ProfileSetupWizardPage.jsx";
+import ProjectOverviewPage from "./pages/ProjectOverviewPage.jsx";
+import ProjectSettingsPage from "./pages/ProjectSettingsPage.jsx";
 import RolesPermissionsPage from "./pages/RolesPermissionsPage.jsx";
 import ServerErrorPage from "./pages/ServerErrorPage.jsx";
 import SessionExpiredPage from "./pages/SessionExpiredPage.jsx";
@@ -32,12 +37,18 @@ export default function App() {
             <Route element={<ProtectedRoute />}>
               <Route path="/onboarding/profile" element={<ProfileSetupWizardPage />} />
               <Route path="/dashboard" element={<MemberDashboardPage />} />
+              <Route path="/projects" element={<MyProjectsPage />} />
+              <Route path="/projects/:projectId" element={<ProjectOverviewPage />} />
+              <Route path="/projects/:projectId/settings" element={<ProjectSettingsPage />} />
               <Route path="/profile" element={<MyProfilePage />} />
             </Route>
 
             <Route element={<AdminRoute />}>
               <Route path="/admin/members" element={<MembersManagementPage />} />
               <Route path="/admin/roles" element={<RolesPermissionsPage />} />
+              <Route path="/admin/projects" element={<AllProjectsAdminPage />} />
+              <Route path="/admin/projects/new" element={<CreateEditProjectPage />} />
+              <Route path="/admin/projects/:projectId/edit" element={<CreateEditProjectPage />} />
               <Route path="/admin/audit-log" element={<AuditLogPage />} />
               <Route path="/admin/settings" element={<ClubSettingsPage />} />
             </Route>

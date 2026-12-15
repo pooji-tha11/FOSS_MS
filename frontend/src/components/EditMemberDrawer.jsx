@@ -21,6 +21,10 @@ export default function EditMemberDrawer({
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState("member");
   const [statusVal, setStatusVal] = useState("active");
+  const [projectMemberships, setProjectMemberships] = useState([]);
+  const [availableProjects, setAvailableProjects] = useState([]);
+  const [addProjectId, setAddProjectId] = useState("");
+  const [addProjectRole, setAddProjectRole] = useState("contributor");
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -31,8 +35,14 @@ export default function EditMemberDrawer({
       setFullName(member.full_name);
       setRole(member.role);
       setStatusVal(member.status);
+      setProjectMemberships(member.projects || []);
+      setAddProjectId("");
+      setAddProjectRole("contributor");
       setError("");
       setConfirmRemove(false);
+      apiFetch("/api/v1/projects/pickable")
+        .then((d) => setAvailableProjects(d.items || []))
+        .catch(() => setAvailableProjects([]));
     }
   }, [member]);
 
@@ -41,12 +51,51 @@ export default function EditMemberDrawer({
   const isInvited = member.status === "invited";
   const isSuspended = member.status === "suspended";
 
+  const unjoinedProjects = availableProjects.filter(
+    (p) => !projectMemberships.some((pm) => pm.project_id === p.id)
+  );
+
+  function handleAddProjectMembership() {
+    if (!addProjectId) return;
+    const pid = Number(addProjectId);
+    const proj = availableProjects.find((p) => p.id === pid);
+    if (!proj) return;
+    setProjectMemberships((prev) => [
+      ...prev,
+      {
+        project_id: proj.id,
+        key: proj.key,
+        name: proj.name,
+        project_role: addProjectRole,
+      },
+    ]);
+    setAddProjectId("");
+    setAddProjectRole("contributor");
+  }
+
+  function handleChangeProjectRole(pid, newRole) {
+    setProjectMemberships((prev) =>
+      prev.map((pm) => (pm.project_id === pid ? { ...pm, project_role: newRole } : pm))
+    );
+  }
+
+  function handleRemoveProjectMembership(pid) {
+    setProjectMemberships((prev) => prev.filter((pm) => pm.project_id !== pid));
+  }
+
   async function handleSave(e) {
     e.preventDefault();
     setError("");
     setSaving(true);
     try {
-      const body = { full_name: fullName, role };
+      const body = {
+        full_name: fullName,
+        role,
+        project_memberships: projectMemberships.map((pm) => ({
+          project_id: pm.project_id,
+          project_role: pm.project_role,
+        })),
+      };
       if (!isInvited || statusVal === "suspended") {
         body.status = statusVal;
       }
@@ -190,7 +239,7 @@ export default function EditMemberDrawer({
 
             <div className="flex flex-col gap-1.5">
               <label htmlFor="edit-role" className="font-label text-label-lg text-on-surface">
-                Role
+                Portal role
               </label>
               <select
                 id="edit-role"
@@ -222,6 +271,87 @@ export default function EditMemberDrawer({
                 />
               </div>
             )}
+
+            {/* Project Memberships */}
+            <div className="flex flex-col gap-2.5 border-t border-border-subtle pt-4">
+              <span className="font-label text-label-lg text-on-surface">Project memberships</span>
+              {projectMemberships.length === 0 ? (
+                <p className="font-body text-body-sm text-muted-text">Not assigned to any project.</p>
+              ) : (
+                <ul className="flex flex-col gap-2">
+                  {projectMemberships.map((pm) => (
+                    <li
+                      key={pm.project_id}
+                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-sm bg-page-bg border border-border-subtle"
+                    >
+                      <span className="font-body text-body-sm text-on-surface truncate">
+                        <span className="font-mono text-[11px] text-muted-text mr-1.5">
+                          {pm.key}
+                        </span>
+                        {pm.name}
+                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <select
+                          aria-label={`Project role for ${pm.name}`}
+                          value={pm.project_role}
+                          onChange={(e) => handleChangeProjectRole(pm.project_id, e.target.value)}
+                          className="px-2 py-1 rounded-sm bg-surface border border-border-subtle text-[12px]"
+                        >
+                          <option value="project_lead">Project Lead</option>
+                          <option value="maintainer">Maintainer</option>
+                          <option value="contributor">Contributor</option>
+                        </select>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${pm.name}`}
+                          onClick={() => handleRemoveProjectMembership(pm.project_id)}
+                          className="text-muted-text hover:text-status-red p-1"
+                        >
+                          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                            close
+                          </span>
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {unjoinedProjects.length > 0 && (
+                <div className="flex items-center gap-2 pt-1">
+                  <select
+                    aria-label="Select project to add"
+                    value={addProjectId}
+                    onChange={(e) => setAddProjectId(e.target.value)}
+                    className="flex-1 px-2.5 py-1.5 rounded-sm bg-surface border border-border-subtle text-body-sm"
+                  >
+                    <option value="">Add to project...</option>
+                    {unjoinedProjects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.key} · {p.name}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="New project role"
+                    value={addProjectRole}
+                    onChange={(e) => setAddProjectRole(e.target.value)}
+                    className="px-2 py-1.5 rounded-sm bg-surface border border-border-subtle text-body-sm"
+                  >
+                    <option value="contributor">Contributor</option>
+                    <option value="maintainer">Maintainer</option>
+                    <option value="project_lead">Project Lead</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={handleAddProjectMembership}
+                    className="px-2.5 py-1.5 rounded-sm bg-surface border border-near-black text-body-sm font-medium hover:bg-page-bg"
+                  >
+                    Add
+                  </button>
+                </div>
+              )}
+            </div>
 
             {/* Danger zone */}
             <div className="border-t border-border-subtle pt-5 flex flex-col gap-3">

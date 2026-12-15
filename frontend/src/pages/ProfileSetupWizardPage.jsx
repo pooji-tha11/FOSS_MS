@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import BrandMark from "../components/BrandMark.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -26,14 +26,28 @@ export default function ProfileSetupWizardPage() {
   const [githubUsername, setGithubUsername] = useState("");
   const [skills, setSkills] = useState([]);
   const [customSkill, setCustomSkill] = useState("");
+  const [availableProjects, setAvailableProjects] = useState([]);
+  const [projectIds, setProjectIds] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    apiFetch("/api/v1/projects/pickable")
+      .then((d) => setAvailableProjects(d.items || []))
+      .catch(() => setAvailableProjects([]));
+  }, []);
 
   const initialLetter = ((user?.full_name || user?.email || "F").trim()[0] || "F").toUpperCase();
 
   function toggleSkill(skill) {
     setSkills((prev) =>
       prev.includes(skill) ? prev.filter((s) => s !== skill) : [...prev, skill]
+    );
+  }
+
+  function toggleProject(id) {
+    setProjectIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
   }
 
@@ -56,6 +70,7 @@ export default function ProfileSetupWizardPage() {
           bio: skip ? null : bio,
           github_username: skip ? null : githubUsername,
           skills: skip ? [] : skills,
+          project_ids: skip ? [] : projectIds,
           skip,
         }),
       });
@@ -89,60 +104,42 @@ export default function ProfileSetupWizardPage() {
 
       <main className="flex-1 flex items-center justify-center p-6">
         <div className="w-full max-w-2xl flex flex-col gap-6">
-          {/* 2-Step Progress Indicator (Project picker hidden in Phase 1) */}
+          {/* 3-Step Progress Indicator */}
           <nav aria-label="Setup steps" className="bg-surface border border-border-subtle rounded p-4">
-            <ol className="grid grid-cols-2 gap-4">
-              <li>
-                <button
-                  type="button"
-                  onClick={() => setStep(1)}
-                  className="w-full flex items-center gap-3 text-left"
-                >
-                  <span
-                    className={`w-7 h-7 rounded-full font-mono text-mono-sm flex items-center justify-center shrink-0 ${
-                      step === 1
-                        ? "bg-foss-green text-near-black"
-                        : "bg-foss-green-tint text-near-black"
-                    }`}
+            <ol className="grid grid-cols-3 gap-4">
+              {[
+                { num: 1, title: "Bio & GitHub", sub: "Introduce yourself" },
+                { num: 2, title: "Skills & Interests", sub: "Pick your stack" },
+                { num: 3, title: "First Projects", sub: "Join a team" },
+              ].map((item) => (
+                <li key={item.num}>
+                  <button
+                    type="button"
+                    onClick={() => setStep(item.num)}
+                    className="w-full flex items-center gap-3 text-left"
                   >
-                    1
-                  </span>
-                  <div className="flex flex-col min-w-0">
-                    <span className="font-label text-label-sm text-on-surface truncate">
-                      Bio &amp; GitHub
+                    <span
+                      className={`w-7 h-7 rounded-full font-mono text-mono-sm flex items-center justify-center shrink-0 ${
+                        step === item.num
+                          ? "bg-foss-green text-near-black"
+                          : step > item.num
+                            ? "bg-foss-green-tint text-near-black"
+                            : "bg-page-bg border border-border-subtle text-muted-text"
+                      }`}
+                    >
+                      {item.num}
                     </span>
-                    <span className="font-body text-body-sm text-muted-text truncate">
-                      Introduce yourself
-                    </span>
-                  </div>
-                </button>
-              </li>
-
-              <li>
-                <button
-                  type="button"
-                  onClick={() => setStep(2)}
-                  className="w-full flex items-center gap-3 text-left"
-                >
-                  <span
-                    className={`w-7 h-7 rounded-full font-mono text-mono-sm flex items-center justify-center shrink-0 ${
-                      step === 2
-                        ? "bg-foss-green text-near-black"
-                        : "bg-page-bg border border-border-subtle text-muted-text"
-                    }`}
-                  >
-                    2
-                  </span>
-                  <div className="flex flex-col min-w-0">
-                    <span className="font-label text-label-sm text-on-surface truncate">
-                      Skills &amp; Interests
-                    </span>
-                    <span className="font-body text-body-sm text-muted-text truncate">
-                      Pick your stack
-                    </span>
-                  </div>
-                </button>
-              </li>
+                    <div className="flex flex-col min-w-0">
+                      <span className="font-label text-label-sm text-on-surface truncate">
+                        {item.title}
+                      </span>
+                      <span className="font-body text-body-sm text-muted-text truncate">
+                        {item.sub}
+                      </span>
+                    </div>
+                  </button>
+                </li>
+              ))}
             </ol>
           </nav>
 
@@ -297,6 +294,80 @@ export default function ProfileSetupWizardPage() {
                   <button
                     type="button"
                     onClick={() => setStep(1)}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-surface border border-border-subtle font-label text-label-lg text-on-surface hover:bg-page-bg"
+                  >
+                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                      arrow_back
+                    </span>
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStep(3)}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-sm bg-foss-green text-on-dark font-label text-label-lg hover:bg-foss-green-hover"
+                  >
+                    Continue
+                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                      arrow_forward
+                    </span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {step === 3 && (
+              <div className="flex flex-col gap-5">
+                <div className="flex flex-col gap-1">
+                  <h2 className="font-headline text-headline-lg text-on-surface">
+                    Pick your first project interests
+                  </h2>
+                  <p className="font-body text-body-md text-muted-text">
+                    Join active club-wide projects to see their teams and boards.
+                  </p>
+                </div>
+
+                {availableProjects.length === 0 ? (
+                  <p className="font-body text-body-md text-muted-text">
+                    No open club projects available yet—you can join projects anytime from the Projects page.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {availableProjects.map((proj) => {
+                      const checked = projectIds.includes(proj.id);
+                      return (
+                        <label
+                          key={proj.id}
+                          className={`p-4 rounded border cursor-pointer flex items-start gap-3 transition-colors ${
+                            checked
+                              ? "border-foss-green bg-foss-green-tint/40"
+                              : "border-border-subtle bg-surface hover:bg-page-bg"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleProject(proj.id)}
+                            className="mt-1 rounded-sm border-border-subtle text-foss-green focus:ring-foss-green"
+                          />
+                          <div className="min-w-0">
+                            <p className="font-title text-title-md text-on-surface truncate">
+                              {proj.name}
+                            </p>
+                            <p className="font-mono text-[11px] text-muted-text">
+                              {proj.key}
+                              {proj.tech_stack?.length ? ` · ${proj.tech_stack.slice(0, 2).join(", ")}` : ""}
+                            </p>
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setStep(2)}
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-surface border border-border-subtle font-label text-label-lg text-on-surface hover:bg-page-bg"
                   >
                     <span className="material-symbols-outlined text-[18px]" aria-hidden="true">

@@ -1,21 +1,37 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { apiFetch } from "../utils/api.js";
 
 export default function InviteMemberModal({ open, onClose, onInvited }) {
   const [emailsText, setEmailsText] = useState("");
   const [role, setRole] = useState("member");
+  const [projectIds, setProjectIds] = useState([]);
+  const [availableProjects, setAvailableProjects] = useState([]);
   const [personalMessage, setPersonalMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [sentList, setSentList] = useState(null);
 
+  useEffect(() => {
+    if (!open) return;
+    apiFetch("/api/v1/projects/pickable")
+      .then((d) => setAvailableProjects(d.items || []))
+      .catch(() => setAvailableProjects([]));
+  }, [open]);
+
   if (!open) return null;
+
+  function toggleProject(id) {
+    setProjectIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  }
 
   function handleClose() {
     setError("");
     setSentList(null);
     setEmailsText("");
     setRole("member");
+    setProjectIds([]);
     setPersonalMessage("");
     onClose();
   }
@@ -39,6 +55,7 @@ export default function InviteMemberModal({ open, onClose, onInvited }) {
         body: JSON.stringify({
           emails,
           role,
+          project_ids: projectIds,
           personal_message: personalMessage.trim() || null,
         }),
       });
@@ -57,7 +74,7 @@ export default function InviteMemberModal({ open, onClose, onInvited }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="invite-modal-title"
-        className="w-full max-w-lg bg-surface border border-border-subtle rounded overflow-hidden shadow-lg"
+        className="w-full max-w-lg bg-surface border border-border-subtle rounded overflow-hidden shadow-lg max-h-[90vh] overflow-y-auto"
       >
         <div className="px-6 py-4 border-b border-border-subtle flex items-center justify-between gap-4">
           <h2 id="invite-modal-title" className="font-title text-title-md text-on-surface">
@@ -143,6 +160,28 @@ export default function InviteMemberModal({ open, onClose, onInvited }) {
                 <option value="club_admin">Club Admin</option>
               </select>
             </div>
+
+            {availableProjects.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <span className="font-label text-label-lg text-on-surface">Add to projects</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-36 overflow-y-auto p-2 rounded-sm border border-border-subtle bg-page-bg">
+                  {availableProjects.map((p) => (
+                    <label key={p.id} className="flex items-center gap-2 text-body-sm text-on-surface cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={projectIds.includes(p.id)}
+                        onChange={() => toggleProject(p.id)}
+                        className="rounded-sm border-border-subtle text-foss-green focus:ring-foss-green"
+                      />
+                      <span className="truncate">
+                        <span className="font-mono text-[11px] text-muted-text mr-1">{p.key}</span>
+                        {p.name}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="flex flex-col gap-1.5">
               <label htmlFor="invite-message" className="font-label text-label-lg text-on-surface">

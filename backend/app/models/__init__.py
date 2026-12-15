@@ -13,12 +13,16 @@ from app.models.phase1 import (
     UserSkill,
     UserTotp,
 )
+from app.models.phase2 import Project, ProjectLabel, ProjectMember
 
 __all__ = [
     "AuditLog",
     "ClubSettings",
     "Invitation",
     "NotificationPreference",
+    "Project",
+    "ProjectLabel",
+    "ProjectMember",
     "Role",
     "RolePermission",
     "Session",

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from app.database import get_db
 from app.dependencies.auth import get_current_session_and_user, get_current_user
-from app.models import NotificationPreference, Session, User, UserSkill
+from app.models import NotificationPreference, Project, ProjectMember, Session, User, UserSkill
 from app.services.auth import clear_session_cookies, utcnow, verify_csrf
 
 router = APIRouter(prefix="/api/v1/profile", tags=["profile"])
@@ -81,11 +81,12 @@ class NotificationPrefsRequest(BaseModel):
 
 
 class OnboardingRequest(BaseModel):
-    """Profile Setup Wizard payload (bio, GitHub username, skill tags, or skip)."""
+    """Profile Setup Wizard payload (bio, GitHub username, skill tags, starter projects, or skip)."""
 
     bio: Optional[str] = None
     github_username: Optional[str] = None
     skills: list[str] = []
+    project_ids: list[int] = []
     skip: bool = False
 
     @field_validator("skills")
@@ -253,6 +254,29 @@ def complete_onboarding(
         db.execute(delete(UserSkill).where(UserSkill.user_id == user.id))
         for skill in payload.skills:
             db.add(UserSkill(user_id=user.id, skill_name=skill))
+        if payload.project_ids:
+            open_projects = db.scalars(
+                select(Project).where(
+                    Project.id.in_(payload.project_ids),
+                    Project.visibility == "club_wide",
+                    Project.status.notin_(["draft", "archived"]),
+                )
+            ).all()
+            for proj in open_projects:
+                existing_pm = db.scalar(
+                    select(ProjectMember).where(
+                        ProjectMember.project_id == proj.id,
+                        ProjectMember.user_id == user.id,
+                    )
+                )
+                if existing_pm is None:
+                    db.add(
+                        ProjectMember(
+                            project_id=proj.id,
+                            user_id=user.id,
+                            project_role="contributor",
+                        )
+                    )
 
     user.onboarding_completed = True
     db.commit()

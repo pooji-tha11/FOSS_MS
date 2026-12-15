@@ -5,7 +5,7 @@ import BrandMark from "./BrandMark.jsx";
 
 const MEMBER_NAV = [
   { to: "/dashboard", icon: "dashboard", label: "Dashboard" },
-  { to: "/projects", icon: "folder_open", label: "Projects", soon: true },
+  { to: "/projects", icon: "folder_open", label: "Projects" },
   { to: "/my-tasks", icon: "check_circle", label: "My Tasks", soon: true },
   { to: "/sprints", icon: "sprint", label: "Sprints", soon: true },
   { to: "/tickets", icon: "confirmation_number", label: "Tickets", soon: true },
@@ -18,7 +18,7 @@ const MEMBER_NAV = [
 const ADMIN_NAV = [
   { to: "/admin/members", icon: "manage_accounts", label: "Members Management" },
   { to: "/admin/roles", icon: "admin_panel_settings", label: "Roles and Permissions" },
-  { to: "/admin/projects", icon: "workspaces", label: "All Projects", soon: true },
+  { to: "/admin/projects", icon: "workspaces", label: "All Projects" },
   { to: "/admin/tickets", icon: "inbox", label: "All Tickets", soon: true },
   { to: "/admin/audit-log", icon: "history", label: "Audit Log" },
   { to: "/admin/settings", icon: "settings", label: "Settings" },
@@ -257,6 +257,19 @@ export default function AppShell({ children, breadcrumb }) {
                     <span className="material-symbols-outlined text-[16px]">confirmation_number</span>
                     New Ticket (Phase 3)
                   </button>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCreateOpen(false);
+                        navigate("/admin/projects/new");
+                      }}
+                      className="w-full px-3 py-2 text-left text-body-sm text-on-surface hover:bg-page-bg flex items-center gap-2"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">create_new_folder</span>
+                      New Project
+                    </button>
+                  )}
                 </div>
               )}
             </div>
