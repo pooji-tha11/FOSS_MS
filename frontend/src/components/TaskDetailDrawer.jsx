@@ -1,5 +1,20 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "../utils/api.js";
+
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+
+function formatBytes(bytes = 0) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function getAttachmentIcon(mimeType = "") {
+  if (mimeType.startsWith("image/")) return "image";
+  if (mimeType === "application/pdf") return "picture_as_pdf";
+  if (mimeType === "application/zip") return "folder_zip";
+  return "description";
+}
 
 const STATUS_OPTIONS = [
   { value: "backlog", label: "Backlog" },
@@ -118,6 +133,10 @@ export default function TaskDetailDrawer({
   const [newSubtaskTitle, setNewSubtaskTitle] = useState("");
   const [subtaskBusy, setSubtaskBusy] = useState(false);
 
+  // Attachment upload/delete state
+  const fileInputRef = useRef(null);
+  const [attachmentBusy, setAttachmentBusy] = useState(false);
+
   // Comment input
   const [commentDraft, setCommentDraft] = useState("");
   const [commentSubmitting, setCommentSubmitting] = useState(false);
@@ -179,8 +198,8 @@ export default function TaskDetailDrawer({
   }
 
   const caps = task?.user_capabilities || {};
-  const members = project?.members || [];
-  const projectLabels = project?.labels || [];
+  const members = project?.members || task?.project_members || [];
+  const projectLabels = project?.labels || task?.project_labels || [];
 
   const applyUpdatedTask = (updatedTask) => {
     setTask(updatedTask);
@@ -288,6 +307,49 @@ export default function TaskDetailDrawer({
       setError(err.message || "Could not delete subtask.");
     } finally {
       setSubtaskBusy(false);
+    }
+  };
+
+  const handleUploadAttachment = async (e) => {
+    const file = e.target.files?.[0];
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    if (!file || !task) return;
+
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      setError("File exceeds the 10 MB maximum attachment size.");
+      return;
+    }
+
+    setAttachmentBusy(true);
+    setError("");
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const data = await apiFetch(`/api/v1/tasks/${task.id}/attachments`, {
+        method: "POST",
+        body: formData,
+      });
+      applyUpdatedTask(data.task);
+    } catch (err) {
+      setError(err.message || "Could not upload attachment.");
+    } finally {
+      setAttachmentBusy(false);
+    }
+  };
+
+  const handleDeleteAttachment = async (attachmentId) => {
+    if (!task) return;
+    setAttachmentBusy(true);
+    setError("");
+    try {
+      const data = await apiFetch(`/api/v1/attachments/${attachmentId}`, {
+        method: "DELETE",
+      });
+      applyUpdatedTask(data.task);
+    } catch (err) {
+      setError(err.message || "Could not delete attachment.");
+    } finally {
+      setAttachmentBusy(false);
     }
   };
 
@@ -754,6 +816,104 @@ export default function TaskDetailDrawer({
                       Add
                     </button>
                   </form>
+                )}
+              </div>
+
+              {/* Attachments */}
+              <div className="border-t border-border-subtle pt-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                  <div>
+                    <h3 className="font-title text-title-md text-on-surface">
+                      Attachments ({(task.attachments || []).length})
+                    </h3>
+                    <p className="text-[11px] text-muted-text">
+                      Max 10 MB · PNG, JPEG, GIF, WebP, PDF, plain text, or ZIP
+                    </p>
+                  </div>
+
+                  {caps.can_upload && (
+                    <>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/gif,image/webp,.pdf,.txt,.log,.md,.csv,.json,.zip"
+                        onChange={handleUploadAttachment}
+                        className="hidden"
+                        aria-label="Upload attachment file"
+                      />
+                      <button
+                        type="button"
+                        disabled={attachmentBusy}
+                        onClick={() => fileInputRef.current?.click()}
+                        className="inline-flex items-center gap-1.5 rounded border border-border-subtle bg-surface px-3 py-1.5 font-label text-label-sm text-on-surface hover:border-foss-green hover:bg-page-bg disabled:opacity-50"
+                      >
+                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                          attach_file
+                        </span>
+                        {attachmentBusy ? "Uploading..." : "Add file"}
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                {(task.attachments || []).length === 0 ? (
+                  <p className="text-body-sm text-muted-text italic">No attachments yet.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {task.attachments.map((att) => (
+                      <div
+                        key={att.id}
+                        className="flex items-center justify-between gap-3 rounded border border-border-subtle bg-page-bg px-3 py-2.5"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className="material-symbols-outlined text-[20px] text-muted-text shrink-0"
+                            aria-hidden="true"
+                          >
+                            {getAttachmentIcon(att.mime_type)}
+                          </span>
+                          <div className="min-w-0">
+                            <a
+                              href={att.download_url}
+                              className="block truncate font-label text-label-sm text-on-surface hover:text-foss-green-hover hover:underline"
+                            >
+                              {att.original_filename}
+                            </a>
+                            <span className="text-[11px] text-muted-text">
+                              {formatBytes(att.size_bytes)} · Uploaded by {att.uploader_name}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <a
+                            href={att.download_url}
+                            aria-label={`Download ${att.original_filename}`}
+                            title="Download"
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-sm text-muted-text hover:bg-surface hover:text-on-surface"
+                          >
+                            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                              download
+                            </span>
+                          </a>
+                          {att.can_delete && (
+                            <button
+                              type="button"
+                              disabled={attachmentBusy}
+                              onClick={() => handleDeleteAttachment(att.id)}
+                              aria-label={`Delete attachment ${att.original_filename}`}
+                              title="Delete attachment"
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-sm text-muted-text hover:bg-status-red-tint hover:text-status-red disabled:opacity-50"
+                            >
+                              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                                delete
+                              </span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
 

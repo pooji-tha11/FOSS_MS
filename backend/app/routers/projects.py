@@ -11,7 +11,8 @@ from sqlalchemy.orm import Session as DbSession, joinedload
 
 from app.database import get_db
 from app.dependencies.auth import get_current_user, require_club_admin, require_permission
-from app.models import Project, ProjectLabel, ProjectMember, User
+from app.models import Project, ProjectLabel, ProjectMember, Task, User
+from app.services.attachments import delete_entity_attachments
 from app.services.auth import log_audit, verify_csrf
 
 admin_router = APIRouter(prefix="/api/v1/admin/projects", tags=["admin-projects"])
@@ -573,6 +574,8 @@ def admin_delete_project(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found.")
 
     target_ref = f"{project.key} · {project.name}"
+    for tid in db.scalars(select(Task.id).where(Task.project_id == project.id)).all():
+        delete_entity_attachments(db, "task", tid)
     log_audit(
         db,
         actor=admin,

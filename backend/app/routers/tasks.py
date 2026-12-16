@@ -1,16 +1,17 @@
 """Project Board and Task routes: visibility, additive project roles, safe keys, drag/drop, XSS sanitization."""
 
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from pydantic import BaseModel, field_validator
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.orm import Session as DbSession, joinedload
 
 from app.database import get_db
 from app.dependencies.auth import get_current_user, require_permission
 from app.models import (
+    Attachment,
     Project,
     ProjectLabel,
     ProjectMember,
@@ -22,6 +23,12 @@ from app.models import (
     User,
 )
 from app.routers.projects import _get_visible_project_or_404
+from app.services.attachments import (
+    delete_entity_attachments,
+    list_entity_attachments,
+    read_upload_bounded,
+    store_attachment_bytes,
+)
 from app.services.auth import log_audit, verify_csrf
 from app.services.sanitize import sanitize_markdown
 
@@ -156,6 +163,7 @@ def _get_capabilities(project: Project, user: User) -> dict[str, bool]:
             "can_delete": True,
             "can_comment": True,
             "can_subtask": True,
+            "can_upload": True,
         }
     pm = next((m for m in project.members if m.user_id == user.id), None)
     role = pm.project_role if pm else None
@@ -167,6 +175,7 @@ def _get_capabilities(project: Project, user: User) -> dict[str, bool]:
             "can_delete": True,
             "can_comment": True,
             "can_subtask": True,
+            "can_upload": True,
         }
     if role == "contributor":
         return {
@@ -176,6 +185,7 @@ def _get_capabilities(project: Project, user: User) -> dict[str, bool]:
             "can_delete": False,
             "can_comment": True,
             "can_subtask": True,
+            "can_upload": True,
         }
     # Plain Member on a club_wide project: view-only
     return {
@@ -185,6 +195,7 @@ def _get_capabilities(project: Project, user: User) -> dict[str, bool]:
         "can_delete": False,
         "can_comment": False,
         "can_subtask": False,
+        "can_upload": False,
     }
 
 
@@ -255,12 +266,48 @@ def _record_task_activity(db: DbSession, task_id: int, user: User, summary: str)
     )
 
 
-def _serialize_task_card(task: Task) -> dict:
+def _can_delete_task_attachment(attachment: Attachment, project: Project, user: User) -> bool:
+    if user.role.name == "club_admin":
+        return True
+    pm = next((m for m in project.members if m.user_id == user.id), None)
+    role = pm.project_role if pm else None
+    if role in ("project_lead", "maintainer"):
+        return True
+    return role == "contributor" and attachment.uploader_id == user.id
+
+
+def _serialize_attachment(attachment: Attachment, project: Project, user: User) -> dict:
+    return {
+        "id": attachment.id,
+        "original_filename": attachment.original_filename,
+        "mime_type": attachment.mime_type,
+        "size_bytes": attachment.size_bytes,
+        "uploader_id": attachment.uploader_id,
+        "uploader_name": attachment.uploader.full_name if attachment.uploader else "Former Member",
+        "created_at": attachment.created_at.isoformat() if attachment.created_at else None,
+        "can_delete": _can_delete_task_attachment(attachment, project, user),
+        "download_url": f"/api/v1/attachments/{attachment.id}",
+    }
+
+
+def _attachment_counts_map(db: DbSession, task_ids: list[int]) -> dict[int, int]:
+    if not task_ids:
+        return {}
+    rows = db.execute(
+        select(Attachment.entity_id, func.count(Attachment.id))
+        .where(Attachment.entity_type == "task", Attachment.entity_id.in_(task_ids))
+        .group_by(Attachment.entity_id)
+    ).all()
+    return {row[0]: row[1] for row in rows}
+
+
+def _serialize_task_card(task: Task, attachments_count: int = 0) -> dict:
     done_subtasks = sum(1 for s in task.subtasks if s.is_completed)
     return {
         "id": task.id,
         "task_key": task.task_key,
         "project_id": task.project_id,
+        "sprint_id": task.sprint_id,
         "title": task.title,
         "status": task.status,
         "priority": task.priority,
@@ -282,15 +329,32 @@ def _serialize_task_card(task: Task) -> dict:
         "comments_count": len(task.comments),
         "subtasks_total": len(task.subtasks),
         "subtasks_done": done_subtasks,
+        "attachments_count": attachments_count,
     }
 
 
-def _serialize_task_detail(task: Task, project: Project, user: User) -> dict:
-    base = _serialize_task_card(task)
+def _serialize_task_detail(
+    task: Task, project: Project, user: User, *, db: Optional[DbSession] = None
+) -> dict:
+    attachments = list_entity_attachments(db, "task", task.id) if db is not None else []
+    base = _serialize_task_card(task, attachments_count=len(attachments))
     base.update(
         {
             "project_key": project.key,
             "project_name": project.name,
+            "project_members": [
+                {
+                    "user_id": m.user_id,
+                    "full_name": m.user.full_name if m.user else "",
+                    "email": m.user.email if m.user else "",
+                    "project_role": m.project_role,
+                }
+                for m in project.members
+            ],
+            "project_labels": [
+                {"id": l.id, "name": l.name, "color_token": l.color_token}
+                for l in project.labels
+            ],
             "description_md": task.description_md or "",
             "reporter": (
                 {
@@ -320,6 +384,7 @@ def _serialize_task_detail(task: Task, project: Project, user: User) -> dict:
                 }
                 for c in task.comments
             ],
+            "attachments": [_serialize_attachment(a, project, user) for a in attachments],
             "activities": [
                 {
                     "id": a.id,
@@ -335,6 +400,102 @@ def _serialize_task_detail(task: Task, project: Project, user: User) -> dict:
         }
     )
     return base
+
+
+@router.get("/tasks/my")
+def list_my_tasks(
+    status_filter: str = Query("all", alias="status"),
+    project_id: Optional[int] = None,
+    priority: str = "all",
+    due_this_week: bool = False,
+    q: Optional[str] = None,
+    user: User = Depends(get_current_user),
+    _perm: User = Depends(require_permission("tasks", "view")),
+    db: DbSession = Depends(get_db),
+) -> dict:
+    """List tasks assigned to the current user across only projects they can access."""
+    accessible_projects_stmt = select(Project).order_by(Project.name.asc())
+    if user.role.name != "club_admin":
+        accessible_projects_stmt = accessible_projects_stmt.where(
+            Project.status != "draft",
+            or_(
+                Project.visibility == "club_wide",
+                exists(
+                    select(ProjectMember.id).where(
+                        ProjectMember.project_id == Project.id,
+                        ProjectMember.user_id == user.id,
+                    )
+                ),
+            ),
+        )
+    accessible_projects = db.scalars(accessible_projects_stmt).all()
+
+    stmt = (
+        select(Task)
+        .join(Project, Task.project_id == Project.id)
+        .options(
+            joinedload(Task.project),
+            joinedload(Task.assignee),
+            joinedload(Task.labels),
+            joinedload(Task.subtasks),
+            joinedload(Task.comments),
+        )
+        .where(Task.assignee_id == user.id)
+    )
+    if user.role.name != "club_admin":
+        stmt = stmt.where(
+            Project.status != "draft",
+            or_(
+                Project.visibility == "club_wide",
+                exists(
+                    select(ProjectMember.id).where(
+                        ProjectMember.project_id == Project.id,
+                        ProjectMember.user_id == user.id,
+                    )
+                ),
+            ),
+        )
+
+    if status_filter != "all":
+        stmt = stmt.where(Task.status == status_filter)
+    if project_id is not None:
+        stmt = stmt.where(Task.project_id == project_id)
+    if priority != "all":
+        stmt = stmt.where(Task.priority == priority)
+    if due_this_week:
+        today = datetime.now(timezone.utc).date()
+        week_start = today - timedelta(days=today.weekday())
+        week_end = week_start + timedelta(days=6)
+        stmt = stmt.where(Task.due_date.is_not(None), Task.due_date >= week_start, Task.due_date <= week_end)
+    if q and q.strip():
+        pattern = f"%{q.strip().lower()}%"
+        stmt = stmt.where(
+            or_(func.lower(Task.title).like(pattern), func.lower(Task.task_key).like(pattern))
+        )
+
+    tasks = (
+        db.scalars(
+            stmt.order_by(
+                Task.due_date.is_(None).asc(),
+                Task.due_date.asc(),
+                Task.id.desc(),
+            )
+        )
+        .unique()
+        .all()
+    )
+    counts = _attachment_counts_map(db, [t.id for t in tasks])
+    items = []
+    for t in tasks:
+        card = _serialize_task_card(t, attachments_count=counts.get(t.id, 0))
+        card["project_key"] = t.project.key if t.project else ""
+        card["project_name"] = t.project.name if t.project else ""
+        items.append(card)
+
+    return {
+        "tasks": items,
+        "projects": [{"id": p.id, "key": p.key, "name": p.name} for p in accessible_projects],
+    }
 
 
 @router.get("/projects/{project_id}/tasks")
@@ -373,6 +534,7 @@ def list_project_tasks(
         stmt = stmt.join(Task.labels).where(ProjectLabel.name == label)
 
     tasks = db.scalars(stmt.order_by(Task.position.asc(), Task.id.asc())).unique().all()
+    counts = _attachment_counts_map(db, [t.id for t in tasks])
     return {
         "project": {
             "id": project.id,
@@ -399,7 +561,7 @@ def list_project_tasks(
                 for l in project.labels
             ],
         },
-        "tasks": [_serialize_task_card(t) for t in tasks],
+        "tasks": [_serialize_task_card(t, attachments_count=counts.get(t.id, 0)) for t in tasks],
         "user_capabilities": _get_capabilities(project, user),
     }
 
@@ -470,7 +632,7 @@ def create_task(
     )
     db.commit()
     loaded = _load_task(db, task.id)
-    return {"task": _serialize_task_detail(loaded, project, user)}
+    return {"task": _serialize_task_detail(loaded, project, user, db=db)}
 
 
 @router.get("/tasks/{task_id}")
@@ -480,9 +642,9 @@ def get_task_detail(
     _perm: User = Depends(require_permission("tasks", "view")),
     db: DbSession = Depends(get_db),
 ) -> dict:
-    """Return task details, subtasks, sanitized comments, and activity history."""
+    """Return task details, subtasks, attachments, sanitized comments, and activity history."""
     task, project = _require_task_with_action(db, task_id, user, "view")
-    return {"task": _serialize_task_detail(task, project, user)}
+    return {"task": _serialize_task_detail(task, project, user, db=db)}
 
 
 @router.patch("/tasks/{task_id}")
@@ -553,7 +715,7 @@ def update_task(
 
     db.commit()
     loaded = _load_task(db, task.id)
-    return {"task": _serialize_task_detail(loaded, project, user)}
+    return {"task": _serialize_task_detail(loaded, project, user, db=db)}
 
 
 @router.patch("/tasks/{task_id}/move")
@@ -605,7 +767,7 @@ def move_task(
 
     db.commit()
     loaded = _load_task(db, task.id)
-    return {"task": _serialize_task_detail(loaded, project, user)}
+    return {"task": _serialize_task_detail(loaded, project, user, db=db)}
 
 
 @router.delete("/tasks/{task_id}")
@@ -615,11 +777,12 @@ def delete_task(
     user: User = Depends(get_current_user),
     db: DbSession = Depends(get_db),
 ) -> dict[str, str]:
-    """Delete a task (Maintainer, Project Lead, or Club Admin only; Contributors get 403)."""
+    """Delete a task and its stored attachments (Maintainer, Project Lead, or Club Admin only)."""
     verify_csrf(request)
     task, project = _require_task_with_action(db, task_id, user, "delete")
 
     task_key = task.task_key
+    delete_entity_attachments(db, "task", task.id)
     log_audit(
         db,
         actor=user,
@@ -633,6 +796,46 @@ def delete_task(
     db.delete(task)
     db.commit()
     return {"status": "deleted", "task_key": task_key}
+
+
+@router.post("/tasks/{task_id}/attachments", status_code=status.HTTP_201_CREATED)
+async def upload_task_attachment(
+    task_id: int,
+    request: Request,
+    file: UploadFile = File(...),
+    user: User = Depends(get_current_user),
+    db: DbSession = Depends(get_db),
+) -> dict:
+    """Upload a content-validated attachment (<=10 MB) to a task (Contributor and above)."""
+    verify_csrf(request)
+    task, project = _require_task_with_action(db, task_id, user, "upload")
+    raw_bytes = await read_upload_bounded(file)
+
+    attachment = store_attachment_bytes(
+        db,
+        entity_type="task",
+        entity_id=task.id,
+        uploader=user,
+        raw_bytes=raw_bytes,
+        declared_filename=file.filename,
+    )
+    _record_task_activity(db, task.id, user, f"attached {attachment.original_filename}")
+    log_audit(
+        db,
+        actor=user,
+        actor_label=user.full_name,
+        action_type="project_sprint",
+        action_name="Attachment Uploaded",
+        target_ref=f"{task.task_key} · {attachment.original_filename}",
+        summary=f"Uploaded {attachment.original_filename} ({attachment.mime_type}, {attachment.size_bytes} bytes) to {task.task_key}",
+        ip_address=request.client.host if request.client else None,
+    )
+    db.commit()
+    loaded = _load_task(db, task.id)
+    return {
+        "attachment": _serialize_attachment(attachment, project, user),
+        "task": _serialize_task_detail(loaded, project, user, db=db),
+    }
 
 
 @router.post("/tasks/{task_id}/subtasks", status_code=status.HTTP_201_CREATED)
@@ -658,7 +861,7 @@ def add_subtask(
     _record_task_activity(db, task.id, user, f"added subtask '{payload.title}'")
     db.commit()
     loaded = _load_task(db, task.id)
-    return {"task": _serialize_task_detail(loaded, project, user)}
+    return {"task": _serialize_task_detail(loaded, project, user, db=db)}
 
 
 @router.patch("/tasks/{task_id}/subtasks/{subtask_id}")
@@ -691,7 +894,7 @@ def update_subtask(
 
     db.commit()
     loaded = _load_task(db, task.id)
-    return {"task": _serialize_task_detail(loaded, project, user)}
+    return {"task": _serialize_task_detail(loaded, project, user, db=db)}
 
 
 @router.delete("/tasks/{task_id}/subtasks/{subtask_id}")
@@ -715,7 +918,7 @@ def delete_subtask(
     _record_task_activity(db, task.id, user, f"removed subtask '{title}'")
     db.commit()
     loaded = _load_task(db, task.id)
-    return {"task": _serialize_task_detail(loaded, project, user)}
+    return {"task": _serialize_task_detail(loaded, project, user, db=db)}
 
 
 @router.post("/tasks/{task_id}/comments", status_code=status.HTTP_201_CREATED)
@@ -735,4 +938,4 @@ def add_comment(
     _record_task_activity(db, task.id, user, "commented on task")
     db.commit()
     loaded = _load_task(db, task.id)
-    return {"task": _serialize_task_detail(loaded, project, user)}
+    return {"task": _serialize_task_detail(loaded, project, user, db=db)}

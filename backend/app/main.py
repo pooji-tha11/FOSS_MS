@@ -10,6 +10,7 @@ from app.config import settings
 from app.database import get_db
 from app.models import ClubSettings
 from app.routers.audit_logs import router as audit_logs_router
+from app.routers.attachments import router as attachments_router
 from app.routers.auth import router as auth_router
 from app.routers.club_settings import router as club_settings_router
 from app.routers.members import router as members_router
@@ -60,6 +61,7 @@ app.include_router(club_settings_router)
 app.include_router(projects_router)
 app.include_router(admin_projects_router)
 app.include_router(tasks_router)
+app.include_router(attachments_router)
 
 
 @app.get("/api/v1/health")

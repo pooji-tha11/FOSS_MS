@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { useAuth } from "../context/AuthContext.jsx";
 import { apiFetch } from "../utils/api.js";
 
 const STATUS_OPTIONS = [
@@ -19,11 +21,16 @@ const STORY_POINT_OPTIONS = [1, 2, 3, 5, 8];
 
 export default function CreateTaskModal({
   isOpen,
-  project,
+  project = null,
+  defaultProjectId = null,
   initialStatus = "todo",
   onClose,
   onCreated,
 }) {
+  const { user } = useAuth();
+  const [availableProjects, setAvailableProjects] = useState([]);
+  const [loadingProjects, setLoadingProjects] = useState(false);
+  const [selectedProjectId, setSelectedProjectId] = useState("");
   const [title, setTitle] = useState("");
   const [descriptionMd, setDescriptionMd] = useState("");
   const [status, setStatus] = useState(initialStatus || "todo");
@@ -43,9 +50,54 @@ export default function CreateTaskModal({
     }
   }, [isOpen, initialStatus]);
 
-  if (!isOpen || !project) {
+  useEffect(() => {
+    if (!isOpen || project) return;
+    let cancelled = false;
+    setLoadingProjects(true);
+    apiFetch("/api/v1/projects?scope=all")
+      .then((data) => {
+        if (cancelled) return;
+        const isAdmin = user?.role === "club_admin";
+        const writable = (data.items || []).filter(
+          (p) =>
+            p.status !== "archived" &&
+            (isAdmin ||
+              ["project_lead", "maintainer", "contributor"].includes(
+                p.current_user_project_role
+              ))
+        );
+        setAvailableProjects(writable);
+        const preferred =
+          (defaultProjectId &&
+            writable.find((p) => String(p.id) === String(defaultProjectId))) ||
+          writable[0] ||
+          null;
+        setSelectedProjectId(preferred ? String(preferred.id) : "");
+        setAssigneeId("");
+        setSelectedLabelIds([]);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setAvailableProjects([]);
+          setError(err.message || "Could not load projects.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingProjects(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, project, defaultProjectId, user?.role]);
+
+  if (!isOpen) {
     return null;
   }
+
+  const activeProject =
+    project ||
+    availableProjects.find((p) => String(p.id) === String(selectedProjectId)) ||
+    null;
 
   const resetForm = (nextStatus = status) => {
     setTitle("");
@@ -74,6 +126,10 @@ export default function CreateTaskModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!activeProject) {
+      setError("Please select a project first.");
+      return;
+    }
     if (!title.trim()) {
       setError("Task title is required.");
       return;
@@ -92,11 +148,12 @@ export default function CreateTaskModal({
         due_date: dueDate || null,
         story_points: storyPoints ? Number(storyPoints) : null,
       };
-      const data = await apiFetch(`/api/v1/projects/${project.id}/tasks`, {
+      const data = await apiFetch(`/api/v1/projects/${activeProject.id}/tasks`, {
         method: "POST",
         body: JSON.stringify(payload),
       });
 
+      window.dispatchEvent(new CustomEvent("foss:task-created", { detail: data.task }));
       if (onCreated) {
         onCreated(data.task);
       }
@@ -126,7 +183,7 @@ export default function CreateTaskModal({
         <div className="flex items-center justify-between border-b border-border-subtle px-6 py-4">
           <div>
             <span className="inline-block rounded-sm bg-page-bg border border-border-subtle px-2 py-0.5 font-mono text-mono-sm text-muted-text">
-              {project.key}
+              {activeProject ? activeProject.key : "TASK"}
             </span>
             <h2
               id="create-task-modal-title"
@@ -151,6 +208,49 @@ export default function CreateTaskModal({
           {error && (
             <div className="rounded-sm border border-status-red/30 bg-status-red-tint px-4 py-3 text-body-sm text-status-red">
               {error}
+            </div>
+          )}
+
+          {!project && (
+            <div>
+              <label htmlFor="task-project-select" className="block font-label text-label-lg text-on-surface mb-1.5">
+                Project <span className="text-status-red">*</span>
+              </label>
+              {loadingProjects ? (
+                <div className="rounded border border-border-subtle bg-page-bg px-3 py-2 text-body-sm text-muted-text">
+                  Loading projects...
+                </div>
+              ) : availableProjects.length === 0 ? (
+                <div className="rounded border border-border-subtle bg-page-bg px-3.5 py-3 text-body-sm text-muted-text flex items-center justify-between gap-3">
+                  <span>
+                    Join an open project as a Contributor (or ask a Project Lead/Admin) to create tasks.
+                  </span>
+                  <Link
+                    to="/projects"
+                    onClick={handleClose}
+                    className="shrink-0 rounded bg-foss-green px-3 py-1 font-label text-label-sm text-on-dark hover:bg-foss-green-hover"
+                  >
+                    Browse Projects
+                  </Link>
+                </div>
+              ) : (
+                <select
+                  id="task-project-select"
+                  value={selectedProjectId}
+                  onChange={(e) => {
+                    setSelectedProjectId(e.target.value);
+                    setAssigneeId("");
+                    setSelectedLabelIds([]);
+                  }}
+                  className="w-full rounded border border-border-subtle bg-surface px-3 py-2 text-body-md text-on-surface focus:border-foss-green focus:outline-none"
+                >
+                  {availableProjects.map((p) => (
+                    <option key={p.id} value={String(p.id)}>
+                      {p.name} ({p.key})
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
           )}
 
@@ -214,7 +314,7 @@ export default function CreateTaskModal({
                 className="w-full rounded border border-border-subtle bg-surface px-3 py-2 text-body-md text-on-surface focus:border-foss-green focus:outline-none"
               >
                 <option value="">Unassigned</option>
-                {(project.members || []).map((member) => (
+                {(activeProject?.members || []).map((member) => (
                   <option key={member.user_id} value={member.user_id}>
                     {member.full_name} ({member.project_role})
                   </option>
@@ -285,11 +385,11 @@ export default function CreateTaskModal({
             </div>
           </div>
 
-          {(project.labels || []).length > 0 && (
+          {(activeProject?.labels || []).length > 0 && (
             <div>
               <span className="block font-label text-label-lg text-on-surface mb-1.5">Labels</span>
               <div className="flex flex-wrap gap-2">
-                {project.labels.map((label) => {
+                {activeProject.labels.map((label) => {
                   const selected = selectedLabelIds.includes(label.id);
                   return (
                     <button
@@ -332,7 +432,7 @@ export default function CreateTaskModal({
               </button>
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || !activeProject}
                 className="rounded bg-foss-green px-4 py-2 text-label-lg font-semibold text-on-dark hover:bg-foss-green-hover disabled:opacity-50"
               >
                 {submitting ? "Creating..." : "Create Task"}

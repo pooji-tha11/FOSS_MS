@@ -1,12 +1,13 @@
 import { useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import BrandMark from "./BrandMark.jsx";
+import CreateTaskModal from "./CreateTaskModal.jsx";
 
 const MEMBER_NAV = [
   { to: "/dashboard", icon: "dashboard", label: "Dashboard" },
   { to: "/projects", icon: "folder_open", label: "Projects" },
-  { to: "/my-tasks", icon: "check_circle", label: "My Tasks", soon: true },
+  { to: "/my-tasks", icon: "check_circle", label: "My Tasks" },
   { to: "/sprints", icon: "sprint", label: "Sprints", soon: true },
   { to: "/tickets", icon: "confirmation_number", label: "Tickets", soon: true },
   { to: "/team", icon: "group", label: "Team Directory", soon: true },
@@ -36,8 +37,10 @@ function getInitials(name = "") {
 export default function AppShell({ children, breadcrumb }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { projectId } = useParams();
   const [collapsed, setCollapsed] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
   const isAdmin = user?.role === "club_admin";
@@ -50,41 +53,41 @@ export default function AppShell({ children, breadcrumb }) {
 
   return (
     <div className="min-h-screen flex bg-page-bg">
-      {/* Dark Near-Black Sidebar */}
+      {/* Permanent Non-Scrolling Near-Black Sidebar */}
       <aside
         className={`${
           collapsed ? "w-16" : "w-60"
-        } shrink-0 bg-near-black text-on-dark min-h-screen flex flex-col justify-between transition-[width] duration-state-change`}
+        } sticky top-0 h-screen shrink-0 bg-near-black text-on-dark flex flex-col transition-[width] duration-state-change`}
       >
-        <div>
-          <div className="h-16 px-4 flex items-center justify-between border-b border-charcoal">
-            <Link to="/dashboard" className="flex items-center gap-2.5 overflow-hidden">
-              <BrandMark size={28} />
-              {!collapsed && (
-                <span className="font-title text-title-md text-on-dark whitespace-nowrap">
-                  FOSS Club
-                </span>
-              )}
-            </Link>
-            <button
-              type="button"
-              onClick={() => setCollapsed((c) => !c)}
-              aria-label="Collapse sidebar"
-              className="inline-flex items-center justify-center w-8 h-8 rounded-sm text-on-dark-muted hover:text-on-dark hover:bg-charcoal transition-colors duration-state-change"
-            >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                dock_to_right
+        <div className="h-16 px-4 shrink-0 flex items-center justify-between border-b border-charcoal">
+          <Link to="/dashboard" className="flex items-center gap-2.5 overflow-hidden">
+            <BrandMark size={28} />
+            {!collapsed && (
+              <span className="font-title text-title-md text-on-dark whitespace-nowrap">
+                FOSS Club
               </span>
-            </button>
-          </div>
+            )}
+          </Link>
+          <button
+            type="button"
+            onClick={() => setCollapsed((c) => !c)}
+            aria-label="Collapse sidebar"
+            className="inline-flex items-center justify-center w-8 h-8 rounded-sm text-on-dark-muted hover:text-on-dark hover:bg-charcoal transition-colors duration-state-change"
+          >
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+              dock_to_right
+            </span>
+          </button>
+        </div>
 
-          <nav aria-label="Main navigation" className="px-2 py-4 flex flex-col gap-0.5">
+        <div className="flex-1 min-h-0 overflow-y-auto px-2 py-3">
+          <nav aria-label="Main navigation" className="flex flex-col gap-0.5">
             {MEMBER_NAV.map((item) =>
               item.soon ? (
                 <span
                   key={item.to}
                   title={collapsed ? item.label : "Coming in next step"}
-                  className="flex items-center gap-3 px-3 py-2 rounded-sm border-l-2 border-transparent text-on-dark-muted/60 cursor-not-allowed"
+                  className="flex items-center gap-3 px-3 py-1.5 rounded-sm border-l-2 border-transparent text-on-dark-muted/60 cursor-not-allowed"
                 >
                   <span className="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">
                     {item.icon}
@@ -98,7 +101,7 @@ export default function AppShell({ children, breadcrumb }) {
                   key={item.to}
                   to={item.to}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 px-3 py-2 rounded-sm border-l-2 transition-colors duration-state-change ${
+                    `flex items-center gap-3 px-3 py-1.5 rounded-sm border-l-2 transition-colors duration-state-change ${
                       isActive
                         ? "border-foss-green bg-charcoal text-on-dark"
                         : "border-transparent text-on-dark-muted hover:text-on-dark hover:bg-charcoal"
@@ -117,7 +120,7 @@ export default function AppShell({ children, breadcrumb }) {
 
             {isAdmin && (
               <>
-                <div className="mt-4 mb-1 px-3">
+                <div className="mt-3 mb-1 px-3">
                   {!collapsed && (
                     <span className="font-label text-label-sm text-on-dark-muted uppercase tracking-wider">
                       Admin
@@ -129,7 +132,7 @@ export default function AppShell({ children, breadcrumb }) {
                     <span
                       key={item.to}
                       title={collapsed ? item.label : "Coming in next step"}
-                      className="flex items-center gap-3 px-3 py-2 rounded-sm border-l-2 border-transparent text-on-dark-muted/60 cursor-not-allowed"
+                      className="flex items-center gap-3 px-3 py-1.5 rounded-sm border-l-2 border-transparent text-on-dark-muted/60 cursor-not-allowed"
                     >
                       <span className="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">
                         {item.icon}
@@ -143,7 +146,7 @@ export default function AppShell({ children, breadcrumb }) {
                       key={item.to}
                       to={item.to}
                       className={({ isActive }) =>
-                        `flex items-center gap-3 px-3 py-2 rounded-sm border-l-2 transition-colors duration-state-change ${
+                        `flex items-center gap-3 px-3 py-1.5 rounded-sm border-l-2 transition-colors duration-state-change ${
                           isActive
                             ? "border-foss-green bg-charcoal text-on-dark"
                             : "border-transparent text-on-dark-muted hover:text-on-dark hover:bg-charcoal"
@@ -164,9 +167,9 @@ export default function AppShell({ children, breadcrumb }) {
           </nav>
         </div>
 
-        {/* Bottom User Card + Log out */}
-        <div className="p-3 border-t border-charcoal flex flex-col gap-2">
-          <div className="flex items-center gap-2.5 px-2 py-1.5">
+        {/* Bottom User Card + Log out (elevated slightly above bottom edge) */}
+        <div className="shrink-0 px-3 pt-2.5 pb-8 border-t border-charcoal flex flex-col gap-1.5">
+          <div className="flex items-center gap-2.5 px-2 py-1">
             <div className="w-8 h-8 rounded-full bg-foss-green text-on-dark flex items-center justify-center font-label text-label-sm shrink-0">
               {initials}
             </div>
@@ -182,7 +185,7 @@ export default function AppShell({ children, breadcrumb }) {
           <button
             type="button"
             onClick={handleLogout}
-            className="flex items-center gap-3 px-3 py-2 rounded-sm text-on-dark-muted hover:text-on-dark hover:bg-charcoal transition-colors duration-state-change w-full text-left"
+            className="flex items-center gap-3 px-3 py-1.5 rounded-sm text-on-dark-muted hover:text-on-dark hover:bg-charcoal transition-colors duration-state-change w-full text-left"
           >
             <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">
               logout
@@ -240,19 +243,23 @@ export default function AppShell({ children, breadcrumb }) {
                 </span>
               </button>
               {createOpen && (
-                <div className="absolute right-0 mt-1.5 w-44 bg-surface border border-border-subtle rounded shadow-md py-1 z-30">
+                <div className="absolute right-0 mt-1.5 w-48 bg-surface border border-border-subtle rounded shadow-md py-1 z-30">
                   <button
                     type="button"
-                    onClick={() => setCreateOpen(false)}
-                    className="w-full px-3 py-2 text-left text-body-sm text-muted-text hover:bg-page-bg flex items-center gap-2"
+                    onClick={() => {
+                      setCreateOpen(false);
+                      setTaskModalOpen(true);
+                    }}
+                    className="w-full px-3 py-2 text-left text-body-sm text-on-surface hover:bg-page-bg flex items-center gap-2"
                   >
                     <span className="material-symbols-outlined text-[16px]">task_alt</span>
-                    New Task (Phase 2)
+                    New Task
                   </button>
                   <button
                     type="button"
-                    onClick={() => setCreateOpen(false)}
-                    className="w-full px-3 py-2 text-left text-body-sm text-muted-text hover:bg-page-bg flex items-center gap-2"
+                    disabled
+                    title="Coming in Phase 3"
+                    className="w-full px-3 py-2 text-left text-body-sm text-muted-text opacity-60 cursor-not-allowed flex items-center gap-2"
                   >
                     <span className="material-symbols-outlined text-[16px]">confirmation_number</span>
                     New Ticket (Phase 3)
@@ -327,6 +334,12 @@ export default function AppShell({ children, breadcrumb }) {
           {children}
         </main>
       </div>
+
+      <CreateTaskModal
+        isOpen={taskModalOpen}
+        defaultProjectId={projectId}
+        onClose={() => setTaskModalOpen(false)}
+      />
     </div>
   );
 }

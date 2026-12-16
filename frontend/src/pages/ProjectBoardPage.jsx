@@ -92,6 +92,16 @@ export default function ProjectBoardPage() {
     loadBoard();
   }, [loadBoard]);
 
+  useEffect(() => {
+    const onTaskCreated = (e) => {
+      if (String(e.detail?.project_id) === String(projectId)) {
+        loadBoard();
+      }
+    };
+    window.addEventListener("foss:task-created", onTaskCreated);
+    return () => window.removeEventListener("foss:task-created", onTaskCreated);
+  }, [projectId, loadBoard]);
+
   const hasBacklogTasks = useMemo(
     () => tasks.some((t) => t.status === "backlog"),
     [tasks]
@@ -536,6 +546,17 @@ export default function ProjectBoardPage() {
                                       chat_bubble_outline
                                     </span>
                                     {task.comments_count}
+                                  </span>
+                                )}
+                                {task.attachments_count > 0 && (
+                                  <span className="inline-flex items-center gap-1" title="Attachments">
+                                    <span
+                                      className="material-symbols-outlined text-[14px]"
+                                      aria-hidden="true"
+                                    >
+                                      attach_file
+                                    </span>
+                                    {task.attachments_count}
                                   </span>
                                 )}
                                 {task.story_points != null && (

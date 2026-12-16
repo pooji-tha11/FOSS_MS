@@ -14,6 +14,7 @@ from app.models.phase1 import (
     UserTotp,
 )
 from app.models.phase2 import (
+    Attachment,
     Project,
     ProjectLabel,
     ProjectMember,
@@ -25,6 +26,7 @@ from app.models.phase2 import (
 )
 
 __all__ = [
+    "Attachment",
     "AuditLog",
     "ClubSettings",
     "Invitation",
