@@ -13,7 +13,16 @@ from app.models.phase1 import (
     UserSkill,
     UserTotp,
 )
-from app.models.phase2 import Project, ProjectLabel, ProjectMember
+from app.models.phase2 import (
+    Project,
+    ProjectLabel,
+    ProjectMember,
+    Task,
+    TaskActivity,
+    TaskComment,
+    TaskLabel,
+    TaskSubtask,
+)
 
 __all__ = [
     "AuditLog",
@@ -26,6 +35,11 @@ __all__ = [
     "Role",
     "RolePermission",
     "Session",
+    "Task",
+    "TaskActivity",
+    "TaskComment",
+    "TaskLabel",
+    "TaskSubtask",
     "User",
     "UserBackupCode",
     "UserSkill",

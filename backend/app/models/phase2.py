@@ -1,10 +1,11 @@
-"""Phase 2 SQLAlchemy models: Projects, Project Members, and Project Labels."""
+"""Phase 2 SQLAlchemy models: Projects, Labels, Tasks, Subtasks, Comments, and Task Activity."""
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Optional
 
 from sqlalchemy import (
     Boolean,
+    Date,
     DateTime,
     ForeignKey,
     Integer,
@@ -48,6 +49,9 @@ class Project(Base):
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     notify_sprint_channel: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    next_task_number: Mapped[int] = mapped_column(
+        Integer, default=1, server_default="1", nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
@@ -57,6 +61,9 @@ class Project(Base):
         back_populates="project", cascade="all, delete-orphan"
     )
     labels: Mapped[list["ProjectLabel"]] = relationship(
+        back_populates="project", cascade="all, delete-orphan"
+    )
+    tasks: Mapped[list["Task"]] = relationship(
         back_populates="project", cascade="all, delete-orphan"
     )
 
@@ -96,3 +103,120 @@ class ProjectLabel(Base):
     color_token: Mapped[str] = mapped_column(String(40), default="foss-green", nullable=False)
 
     project: Mapped["Project"] = relationship(back_populates="labels")
+
+
+class Task(Base):
+    """Kanban board task inside a project."""
+
+    __tablename__ = "tasks"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    task_key: Mapped[str] = mapped_column(String(40), unique=True, nullable=False, index=True)
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    sprint_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    description_md: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(30), default="todo", nullable=False)
+    priority: Mapped[str] = mapped_column(String(20), default="medium", nullable=False)
+    story_points: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    due_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    position: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    reporter_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    assignee_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+    project: Mapped["Project"] = relationship(back_populates="tasks")
+    reporter: Mapped[Optional["User"]] = relationship("User", foreign_keys=[reporter_id])
+    assignee: Mapped[Optional["User"]] = relationship("User", foreign_keys=[assignee_id])
+    labels: Mapped[list["ProjectLabel"]] = relationship(
+        "ProjectLabel", secondary="task_labels", viewonly=False
+    )
+    subtasks: Mapped[list["TaskSubtask"]] = relationship(
+        back_populates="task", cascade="all, delete-orphan", order_by="TaskSubtask.position.asc(), TaskSubtask.id.asc()"
+    )
+    comments: Mapped[list["TaskComment"]] = relationship(
+        back_populates="task", cascade="all, delete-orphan", order_by="TaskComment.created_at.asc(), TaskComment.id.asc()"
+    )
+    activities: Mapped[list["TaskActivity"]] = relationship(
+        back_populates="task", cascade="all, delete-orphan", order_by="TaskActivity.created_at.desc(), TaskActivity.id.desc()"
+    )
+
+
+class TaskLabel(Base):
+    """Many-to-many join between tasks and project labels."""
+
+    __tablename__ = "task_labels"
+
+    task_id: Mapped[int] = mapped_column(
+        ForeignKey("tasks.id", ondelete="CASCADE"), primary_key=True
+    )
+    label_id: Mapped[int] = mapped_column(
+        ForeignKey("project_labels.id", ondelete="CASCADE"), primary_key=True
+    )
+
+
+class TaskSubtask(Base):
+    """Subtask checklist item on a task."""
+
+    __tablename__ = "task_subtasks"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    task_id: Mapped[int] = mapped_column(
+        ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    title: Mapped[str] = mapped_column(String(250), nullable=False)
+    is_completed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    position: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    task: Mapped["Task"] = relationship(back_populates="subtasks")
+
+
+class TaskComment(Base):
+    """Sanitized comment thread entry on a task."""
+
+    __tablename__ = "task_comments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    task_id: Mapped[int] = mapped_column(
+        ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    author_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    body_md: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+    task: Mapped["Task"] = relationship(back_populates="comments")
+    author: Mapped[Optional["User"]] = relationship("User")
+
+
+class TaskActivity(Base):
+    """Immutable per-task activity history log."""
+
+    __tablename__ = "task_activities"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    task_id: Mapped[int] = mapped_column(
+        ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    actor_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    actor_label: Mapped[str] = mapped_column(String(150), nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    task: Mapped["Task"] = relationship(back_populates="activities")

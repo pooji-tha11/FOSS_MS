@@ -1,0 +1,346 @@
+import { useEffect, useState } from "react";
+import { apiFetch } from "../utils/api.js";
+
+const STATUS_OPTIONS = [
+  { value: "backlog", label: "Backlog" },
+  { value: "todo", label: "To Do" },
+  { value: "in_progress", label: "In Progress" },
+  { value: "in_review", label: "In Review" },
+  { value: "done", label: "Done" },
+];
+
+const PRIORITY_OPTIONS = [
+  { value: "low", label: "Low" },
+  { value: "medium", label: "Medium" },
+  { value: "high", label: "High" },
+];
+
+const STORY_POINT_OPTIONS = [1, 2, 3, 5, 8];
+
+export default function CreateTaskModal({
+  isOpen,
+  project,
+  initialStatus = "todo",
+  onClose,
+  onCreated,
+}) {
+  const [title, setTitle] = useState("");
+  const [descriptionMd, setDescriptionMd] = useState("");
+  const [status, setStatus] = useState(initialStatus || "todo");
+  const [assigneeId, setAssigneeId] = useState("");
+  const [priority, setPriority] = useState("medium");
+  const [selectedLabelIds, setSelectedLabelIds] = useState([]);
+  const [dueDate, setDueDate] = useState("");
+  const [storyPoints, setStoryPoints] = useState("");
+  const [createAnother, setCreateAnother] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (isOpen) {
+      setStatus(initialStatus || "todo");
+      setError("");
+    }
+  }, [isOpen, initialStatus]);
+
+  if (!isOpen || !project) {
+    return null;
+  }
+
+  const resetForm = (nextStatus = status) => {
+    setTitle("");
+    setDescriptionMd("");
+    setStatus(nextStatus);
+    setAssigneeId("");
+    setPriority("medium");
+    setSelectedLabelIds([]);
+    setDueDate("");
+    setStoryPoints("");
+    setError("");
+  };
+
+  const toggleLabel = (labelId) => {
+    setSelectedLabelIds((prev) =>
+      prev.includes(labelId) ? prev.filter((id) => id !== labelId) : [...prev, labelId]
+    );
+  };
+
+  const handleClose = () => {
+    if (submitting) return;
+    resetForm("todo");
+    setCreateAnother(false);
+    onClose();
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!title.trim()) {
+      setError("Task title is required.");
+      return;
+    }
+
+    setSubmitting(true);
+    setError("");
+    try {
+      const payload = {
+        title: title.trim(),
+        description_md: descriptionMd,
+        status,
+        priority,
+        assignee_id: assigneeId ? Number(assigneeId) : null,
+        label_ids: selectedLabelIds,
+        due_date: dueDate || null,
+        story_points: storyPoints ? Number(storyPoints) : null,
+      };
+      const data = await apiFetch(`/api/v1/projects/${project.id}/tasks`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+
+      if (onCreated) {
+        onCreated(data.task);
+      }
+
+      if (createAnother) {
+        resetForm(status);
+      } else {
+        resetForm("todo");
+        setCreateAnother(false);
+        onClose();
+      }
+    } catch (err) {
+      setError(err.message || "Could not create task.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-near-black/50 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="create-task-modal-title"
+    >
+      <div className="w-full max-w-2xl rounded-md border border-border-subtle bg-surface shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between border-b border-border-subtle px-6 py-4">
+          <div>
+            <span className="inline-block rounded-sm bg-page-bg border border-border-subtle px-2 py-0.5 font-mono text-mono-sm text-muted-text">
+              {project.key}
+            </span>
+            <h2
+              id="create-task-modal-title"
+              className="mt-1 font-headline text-headline-md text-on-surface"
+            >
+              Create Task
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={handleClose}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-sm text-muted-text hover:bg-page-bg hover:text-on-surface"
+            aria-label="Close create task modal"
+          >
+            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+              close
+            </span>
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="max-h-[80vh] overflow-y-auto px-6 py-5 space-y-5">
+          {error && (
+            <div className="rounded-sm border border-status-red/30 bg-status-red-tint px-4 py-3 text-body-sm text-status-red">
+              {error}
+            </div>
+          )}
+
+          <div>
+            <label htmlFor="task-title-input" className="block font-label text-label-lg text-on-surface mb-1.5">
+              Title <span className="text-status-red">*</span>
+            </label>
+            <input
+              id="task-title-input"
+              type="text"
+              required
+              maxLength={200}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g., Fix keyboard navigation in drawer"
+              className="w-full rounded border border-border-subtle bg-surface px-3.5 py-2.5 text-body-md text-on-surface placeholder:text-muted-text focus:border-foss-green focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="task-desc-input" className="block font-label text-label-lg text-on-surface mb-1.5">
+              Description
+            </label>
+            <textarea
+              id="task-desc-input"
+              rows={4}
+              value={descriptionMd}
+              onChange={(e) => setDescriptionMd(e.target.value)}
+              placeholder="Add acceptance criteria, steps to reproduce, or helpful context..."
+              className="w-full rounded border border-border-subtle bg-surface px-3.5 py-2.5 text-body-md text-on-surface placeholder:text-muted-text focus:border-foss-green focus:outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="task-status-select" className="block font-label text-label-lg text-on-surface mb-1.5">
+                Column / Status
+              </label>
+              <select
+                id="task-status-select"
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+                className="w-full rounded border border-border-subtle bg-surface px-3 py-2 text-body-md text-on-surface focus:border-foss-green focus:outline-none"
+              >
+                {STATUS_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="task-assignee-select" className="block font-label text-label-lg text-on-surface mb-1.5">
+                Assignee
+              </label>
+              <select
+                id="task-assignee-select"
+                value={assigneeId}
+                onChange={(e) => setAssigneeId(e.target.value)}
+                className="w-full rounded border border-border-subtle bg-surface px-3 py-2 text-body-md text-on-surface focus:border-foss-green focus:outline-none"
+              >
+                <option value="">Unassigned</option>
+                {(project.members || []).map((member) => (
+                  <option key={member.user_id} value={member.user_id}>
+                    {member.full_name} ({member.project_role})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="task-priority-select" className="block font-label text-label-lg text-on-surface mb-1.5">
+                Priority
+              </label>
+              <select
+                id="task-priority-select"
+                value={priority}
+                onChange={(e) => setPriority(e.target.value)}
+                className="w-full rounded border border-border-subtle bg-surface px-3 py-2 text-body-md text-on-surface focus:border-foss-green focus:outline-none"
+              >
+                {PRIORITY_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="task-due-date-input" className="block font-label text-label-lg text-on-surface mb-1.5">
+                Due Date
+              </label>
+              <input
+                id="task-due-date-input"
+                type="date"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                className="w-full rounded border border-border-subtle bg-surface px-3 py-2 text-body-md text-on-surface focus:border-foss-green focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <span className="block font-label text-label-lg text-on-surface mb-1.5">Story Points</span>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setStoryPoints("")}
+                className={`rounded border px-3 py-1.5 text-label-sm transition ${
+                  storyPoints === ""
+                    ? "border-foss-green bg-foss-green-tint text-foss-green-hover"
+                    : "border-border-subtle bg-surface text-muted-text hover:text-on-surface"
+                }`}
+              >
+                None
+              </button>
+              {STORY_POINT_OPTIONS.map((pt) => (
+                <button
+                  key={pt}
+                  type="button"
+                  onClick={() => setStoryPoints(String(pt))}
+                  className={`rounded border px-3 py-1.5 text-label-sm transition ${
+                    storyPoints === String(pt)
+                      ? "border-foss-green bg-foss-green-tint text-foss-green-hover"
+                      : "border-border-subtle bg-surface text-muted-text hover:text-on-surface"
+                  }`}
+                >
+                  {pt} pt
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {(project.labels || []).length > 0 && (
+            <div>
+              <span className="block font-label text-label-lg text-on-surface mb-1.5">Labels</span>
+              <div className="flex flex-wrap gap-2">
+                {project.labels.map((label) => {
+                  const selected = selectedLabelIds.includes(label.id);
+                  return (
+                    <button
+                      key={label.id}
+                      type="button"
+                      onClick={() => toggleLabel(label.id)}
+                      className={`rounded-full border px-3 py-1 text-label-sm transition ${
+                        selected
+                          ? "border-foss-green bg-foss-green-tint text-foss-green-hover"
+                          : "border-border-subtle bg-surface text-muted-text hover:text-on-surface"
+                      }`}
+                    >
+                      {label.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between border-t border-border-subtle pt-4">
+            <label className="inline-flex items-center gap-2 text-body-sm text-muted-text cursor-pointer">
+              <input
+                type="checkbox"
+                checked={createAnother}
+                onChange={(e) => setCreateAnother(e.target.checked)}
+                className="rounded border-border-subtle text-foss-green focus:ring-foss-green"
+              />
+              Create another
+            </label>
+
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={handleClose}
+                disabled={submitting}
+                className="rounded border border-border-subtle px-4 py-2 text-label-lg text-on-surface hover:bg-page-bg"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="rounded bg-foss-green px-4 py-2 text-label-lg font-semibold text-on-dark hover:bg-foss-green-hover disabled:opacity-50"
+              >
+                {submitting ? "Creating..." : "Create Task"}
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

@@ -139,6 +139,12 @@ export default function ProjectOverviewPage() {
               >
                 Overview
               </button>
+              <Link
+                to={`/projects/${project.id}/board`}
+                className="py-3 border-b-2 border-transparent font-label text-label-lg text-muted-text hover:text-on-surface"
+              >
+                Board
+              </Link>
               <button
                 type="button"
                 onClick={() => setTab("members")}

@@ -15,6 +15,7 @@ import MyProfilePage from "./pages/MyProfilePage.jsx";
 import MyProjectsPage from "./pages/MyProjectsPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
 import ProfileSetupWizardPage from "./pages/ProfileSetupWizardPage.jsx";
+import ProjectBoardPage from "./pages/ProjectBoardPage.jsx";
 import ProjectOverviewPage from "./pages/ProjectOverviewPage.jsx";
 import ProjectSettingsPage from "./pages/ProjectSettingsPage.jsx";
 import RolesPermissionsPage from "./pages/RolesPermissionsPage.jsx";
@@ -39,6 +40,7 @@ export default function App() {
               <Route path="/dashboard" element={<MemberDashboardPage />} />
               <Route path="/projects" element={<MyProjectsPage />} />
               <Route path="/projects/:projectId" element={<ProjectOverviewPage />} />
+              <Route path="/projects/:projectId/board" element={<ProjectBoardPage />} />
               <Route path="/projects/:projectId/settings" element={<ProjectSettingsPage />} />
               <Route path="/profile" element={<MyProfilePage />} />
             </Route>
