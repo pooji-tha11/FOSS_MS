@@ -14,10 +14,11 @@ const MEMBER_NAV = [
   { to: "/team", icon: "group", label: "Team Directory" },
   { to: "/notifications", icon: "notifications", label: "Notifications" },
   { to: "/profile", icon: "person", label: "Profile" },
-  { to: "/help", icon: "help", label: "Help and Contact", soon: true },
+  { to: "/help", icon: "help", label: "Help and Contact" },
 ];
 
 const ADMIN_NAV = [
+  { to: "/admin", icon: "monitoring", label: "Admin Dashboard", end: true },
   { to: "/admin/members", icon: "manage_accounts", label: "Members Management" },
   { to: "/admin/roles", icon: "admin_panel_settings", label: "Roles and Permissions" },
   { to: "/admin/projects", icon: "workspaces", label: "All Projects" },
@@ -47,9 +48,30 @@ export default function AppShell({ children, breadcrumb }) {
   const [notifOpen, setNotifOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [recentNotifications, setRecentNotifications] = useState([]);
+  const [searchInput, setSearchInput] = useState(() =>
+    location.pathname === "/search"
+      ? (new URLSearchParams(location.search).get("q") || "").slice(0, 100)
+      : ""
+  );
 
   const isAdmin = user?.role === "club_admin";
   const initials = getInitials(user?.full_name);
+
+  useEffect(() => {
+    if (location.pathname === "/search") {
+      setSearchInput((new URLSearchParams(location.search).get("q") || "").slice(0, 100));
+    }
+  }, [location.pathname, location.search]);
+
+  function handleGlobalSearchSubmit(e) {
+    e.preventDefault();
+    const cleaned = searchInput.trim().slice(0, 100);
+    if (!cleaned) {
+      navigate("/search");
+      return;
+    }
+    navigate(`/search?q=${encodeURIComponent(cleaned)}`);
+  }
 
   const loadNotifications = useCallback(async () => {
     if (!user) return;
@@ -197,6 +219,7 @@ export default function AppShell({ children, breadcrumb }) {
                     <NavLink
                       key={item.to}
                       to={item.to}
+                      end={Boolean(item.end)}
                       className={({ isActive }) =>
                         `flex items-center gap-3 px-3 py-1.5 rounded-sm border-l-2 transition-colors duration-state-change ${
                           isActive
@@ -252,7 +275,7 @@ export default function AppShell({ children, breadcrumb }) {
         {/* White Topbar */}
         <header className="h-16 bg-surface border-b border-border-subtle px-6 flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-4 flex-1 max-w-xl">
-            <div className="relative flex-1 max-w-sm">
+            <form onSubmit={handleGlobalSearchSubmit} className="relative flex-1 max-w-sm">
               <span
                 className="material-symbols-outlined text-[18px] text-muted-text absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
@@ -262,10 +285,13 @@ export default function AppShell({ children, breadcrumb }) {
               <input
                 type="search"
                 aria-label="Global search"
+                maxLength={100}
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search tasks, sprints, tickets..."
                 className="w-full pl-9 pr-3 py-1.5 rounded-sm bg-page-bg border border-border-subtle text-body-sm text-on-surface placeholder:text-muted-text focus:outline-none focus:border-foss-green"
               />
-            </div>
+            </form>
             {breadcrumb && (
               <span className="hidden md:inline-block font-label text-label-sm text-muted-text">
                 {breadcrumb}

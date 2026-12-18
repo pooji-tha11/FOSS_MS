@@ -1,63 +1,103 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import AppShell from "../components/AppShell.jsx";
 import DashboardSkeleton from "../components/DashboardSkeleton.jsx";
 import StatCard from "../components/StatCard.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
+import { apiFetch } from "../utils/api.js";
 
-const INITIAL_TASKS = [
-  { id: 1, title: "Fix iCal timezone offset in semester endpoint", project: "Timetable API", due: "Dec 5", done: false },
-  { id: 2, title: "Add Nginx rate-limit config for PyPI mirror", project: "LAN Mirror", due: "Dec 6", done: false },
-  { id: 3, title: "Review speaker CFP validation PR #118", project: "FOSSMeet Portal", due: "Dec 7", done: true },
-  { id: 4, title: "Update Debian ISO checksums for Install Fest", project: "LAN Mirror", due: "Dec 7", done: false },
-  { id: 5, title: "Write OpenAPI schema docs for auth routes", project: "Timetable API", due: "Dec 9", done: false },
-];
+function ticketStatusVariant(statusValue) {
+  switch (statusValue) {
+    case "in_progress":
+      return "blue";
+    case "pending":
+      return "amber";
+    case "resolved":
+    case "approved":
+      return "green";
+    case "rejected":
+      return "red";
+    default:
+      return "neutral";
+  }
+}
 
-const MY_PROJECTS = [
-  { key: "CT", name: "Timetable API", progress: 80 },
-  { key: "LM", name: "LAN Mirror", progress: 62 },
-  { key: "FM", name: "FOSSMeet Portal", progress: 45 },
-];
+function formatDueDate(isoDate) {
+  if (!isoDate) return "No due date";
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return isoDate;
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
 
-const OPEN_TICKETS = [
-  { id: "#TKT-142", title: "SSL cert renewal for git.fossclub", status: "In Progress", variant: "blue" },
-  { id: "#TKT-139", title: "SSH key access for new lab VM", status: "Pending", variant: "amber" },
-  { id: "#TKT-131", title: "Broken webhook on Matrix bridge", status: "Overdue", variant: "red" },
-];
-
-const ANNOUNCEMENTS = [
-  {
-    author: "Rohan Mehta · Admin",
-    time: "2h ago",
-    body: "Install Fest volunteer shift signups close tonight at 9 PM.",
-  },
-  {
-    author: "Priya Nair · Admin",
-    time: "Yesterday",
-    body: "Sprint 14 demo slots are open on the Sprints page.",
-  },
-];
+function buildBurndownPoints(series, key, maxVal) {
+  if (!Array.isArray(series) || series.length === 0) return "";
+  const safeMax = Math.max(1, maxVal || 1);
+  const count = series.length;
+  const pts = [];
+  for (let i = 0; i < count; i += 1) {
+    const val = series[i][key];
+    if (val == null) continue;
+    const x = count === 1 ? 200 : 12 + (376 * i) / (count - 1);
+    const y = 80 - (68 * Math.min(safeMax, Math.max(0, val))) / safeMax;
+    pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+  }
+  return pts.join(" ");
+}
 
 export default function MemberDashboardPage() {
   const { user } = useAuth();
-  const [tasks, setTasks] = useState(INITIAL_TASKS);
+  const [dashboard, setDashboard] = useState(null);
   const [loadingDash, setLoadingDash] = useState(true);
-  const firstName = user?.full_name?.split(" ")[0] || "Member";
+  const [error, setError] = useState("");
+  const [togglingId, setTogglingId] = useState(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/v1/status", { credentials: "include" })
-      .catch(() => null)
-      .finally(() => {
-        if (!cancelled) setLoadingDash(false);
-      });
-    return () => {
-      cancelled = true;
-    };
+  const firstName = user?.full_name?.split(" ")[0] || "Member";
+  const todayLabel = new Date().toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+
+  const loadDashboard = useCallback(async () => {
+    setError("");
+    try {
+      const data = await apiFetch("/api/v1/dashboard/member");
+      setDashboard(data);
+    } catch (err) {
+      setError(err.message || "Could not load dashboard.");
+    } finally {
+      setLoadingDash(false);
+    }
   }, []);
 
-  function toggleTask(id) {
-    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
+
+  useEffect(() => {
+    const refresh = () => loadDashboard();
+    window.addEventListener("foss:task-created", refresh);
+    return () => window.removeEventListener("foss:task-created", refresh);
+  }, [loadDashboard]);
+
+  async function toggleTask(task) {
+    if (!task.can_toggle || togglingId === task.id) return;
+    setTogglingId(task.id);
+    setError("");
+    const nextStatus = task.status === "done" ? "todo" : "done";
+    try {
+      await apiFetch(`/api/v1/tasks/${task.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      await loadDashboard();
+    } catch (err) {
+      setError(err.message || "Could not update task status.");
+    } finally {
+      setTogglingId(null);
+    }
   }
 
   if (loadingDash) {
@@ -68,166 +108,322 @@ export default function MemberDashboardPage() {
     );
   }
 
+  const kpis = dashboard?.kpis || {
+    tasks_due_this_week: 0,
+    active_projects: 0,
+    open_tickets: 0,
+    current_sprint_day: "No active sprint",
+  };
+  const tasks = dashboard?.tasks_due_soon || [];
+  const projects = dashboard?.my_projects || [];
+  const openTickets = dashboard?.open_tickets || [];
+  const currentSprint = dashboard?.current_sprint || null;
+  const announcements = dashboard?.announcements || [];
+
+  const series = currentSprint?.burndown?.series || [];
+  const maxScope = currentSprint?.burndown?.total_scope || 1;
+  const idealPolyline = buildBurndownPoints(series, "ideal", maxScope);
+  const actualPolyline = buildBurndownPoints(series, "remaining", maxScope);
+
   return (
     <AppShell breadcrumb="Dashboard">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-        <div className="flex flex-col gap-1">
-          <h1 className="font-headline text-headline-lg text-on-surface">
-            Good morning, {firstName}
-          </h1>
-          <p className="font-body text-body-md text-muted-text">Friday, December 4, 2026</p>
-        </div>
-      </div>
-
-      {/* Four Stat Cards */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch" aria-label="Workspace summary">
-        <StatCard label="Tasks Due This Week" value="5" icon="task_alt" />
-        <StatCard label="Active Projects" value="3" icon="folder_open" />
-        <StatCard label="Open Tickets" value="4" icon="confirmation_number" />
-        <StatCard label="Current Sprint Day" value="Day 4 of 10" icon="sprint" />
-      </section>
-
-      {/* Two-Column Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-8 flex flex-col gap-6">
-          {/* My Tasks Due Soon */}
-          <section className="bg-surface border border-border-subtle rounded p-5 flex flex-col gap-4">
-            <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
-              <h2 className="font-headline text-headline-md text-on-surface">My Tasks Due Soon</h2>
-              <span className="font-label text-label-sm text-muted-text">Sample data</span>
-            </div>
-            <ul className="divide-y divide-border-subtle">
-              {tasks.map((task) => (
-                <li key={task.id} className="py-3 flex items-center justify-between gap-4">
-                  <label className="flex items-center gap-3 min-w-0 cursor-pointer flex-1">
-                    <input
-                      type="checkbox"
-                      checked={task.done}
-                      onChange={() => toggleTask(task.id)}
-                      className="rounded-sm border-border-subtle text-foss-green focus:ring-foss-green"
-                    />
-                    <span
-                      className={`font-body text-body-md truncate ${
-                        task.done ? "line-through text-muted-text" : "text-on-surface"
-                      }`}
-                    >
-                      {task.title}
-                    </span>
-                  </label>
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span className="font-mono text-mono-sm px-2 py-0.5 rounded bg-page-bg text-muted-text">
-                      {task.project}
-                    </span>
-                    <span className="font-body text-body-sm text-muted-text tabular-nums">
-                      {task.due}
-                    </span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          {/* Current Sprint */}
-          <section className="bg-surface border border-border-subtle rounded p-5 flex flex-col gap-4">
-            <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
-              <div>
-                <h2 className="font-headline text-headline-md text-on-surface">Current Sprint</h2>
-                <p className="font-body text-body-sm text-muted-text">
-                  Sprint 14 · Winter Release (Dec 1 – Dec 12)
-                </p>
-              </div>
-              <span className="font-mono text-mono-sm text-near-black bg-foss-green-tint px-2.5 py-1 rounded-full">
-                18 / 24 tasks · 75%
+      <div className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+          <div className="flex flex-col gap-1">
+            <h1 className="font-headline text-headline-lg text-on-surface">
+              Good day, {firstName}
+            </h1>
+            <p className="font-body text-body-md text-muted-text">{todayLabel}</p>
+          </div>
+          {user?.role === "club_admin" && (
+            <Link
+              to="/admin"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-border-subtle bg-surface text-label-sm font-label text-on-surface hover:bg-page-bg self-start sm:self-auto"
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                monitoring
               </span>
-            </div>
-            <div className="w-full h-2 bg-page-bg rounded-full overflow-hidden">
-              <div className="h-full w-3/4 bg-foss-green rounded-full" />
-            </div>
-            <div className="flex items-center justify-between text-body-sm text-muted-text pt-1">
-              <span>Burn-down (remaining story points)</span>
-              <div className="flex items-center gap-4">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-0.5 bg-muted-text inline-block" /> Ideal
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-0.5 bg-foss-green inline-block" /> Actual
-                </span>
-              </div>
-            </div>
-            <svg viewBox="0 0 400 90" className="w-full h-24" aria-hidden="true">
-              <line x1="10" y1="10" x2="390" y2="80" stroke="#8E9490" strokeDasharray="4 4" strokeWidth="1.5" />
-              <polyline
-                fill="none"
-                stroke="#1DB954"
-                strokeWidth="2.5"
-                points="10,10 85,20 160,26 235,44 310,55"
-              />
-            </svg>
-          </section>
+              Open Admin Dashboard
+            </Link>
+          )}
         </div>
 
-        {/* Right Column */}
-        <div className="lg:col-span-4 flex flex-col gap-6">
-          {/* My Projects */}
-          <section className="bg-surface border border-border-subtle rounded p-5 flex flex-col gap-4">
-            <h2 className="font-headline text-headline-md text-on-surface pb-3 border-b border-border-subtle">
-              My Projects
-            </h2>
-            <div className="flex flex-col gap-3.5">
-              {MY_PROJECTS.map((proj) => (
-                <div key={proj.key} className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between text-body-sm">
-                    <span className="font-medium text-on-surface">{proj.name}</span>
-                    <span className="font-mono text-mono-sm text-muted-text">{proj.progress}%</span>
+        {error && (
+          <div className="p-3 rounded-sm bg-status-red-tint border border-status-red/30 text-body-sm text-status-red">
+            {error}
+          </div>
+        )}
+
+        {/* Four Real-Data Stat Cards */}
+        <section
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch"
+          aria-label="Workspace summary"
+        >
+          <StatCard label="Tasks Due This Week" value={String(kpis.tasks_due_this_week)} icon="task_alt" />
+          <StatCard label="Active Projects" value={String(kpis.active_projects)} icon="folder_open" />
+          <StatCard label="Open Tickets" value={String(kpis.open_tickets)} icon="confirmation_number" />
+          <StatCard label="Current Sprint Day" value={kpis.current_sprint_day} icon="sprint" />
+        </section>
+
+        {/* Two-Column Layout */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-8 flex flex-col gap-6">
+            {/* My Tasks Due Soon */}
+            <section className="bg-surface border border-border-subtle rounded p-5 flex flex-col gap-4">
+              <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
+                <h2 className="font-headline text-headline-md text-on-surface">My Tasks Due Soon</h2>
+                <Link
+                  to="/my-tasks"
+                  className="font-label text-label-sm text-foss-green-hover hover:underline"
+                >
+                  View all →
+                </Link>
+              </div>
+              {tasks.length === 0 ? (
+                <div className="py-6 text-center text-body-sm text-muted-text">
+                  No open tasks assigned to you right now.
+                </div>
+              ) : (
+                <ul className="divide-y divide-border-subtle">
+                  {tasks.map((task) => (
+                    <li key={task.id} className="py-3 flex items-center justify-between gap-4">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <input
+                          type="checkbox"
+                          checked={task.status === "done"}
+                          disabled={!task.can_toggle || togglingId === task.id}
+                          onChange={() => toggleTask(task)}
+                          aria-label={`Mark ${task.task_key} complete`}
+                          className="rounded-sm border-border-subtle text-foss-green focus:ring-foss-green disabled:opacity-50"
+                        />
+                        <Link
+                          to={`/projects/${task.project_id}/board?task=${task.id}`}
+                          className="font-body text-body-md text-on-surface hover:text-foss-green-hover truncate"
+                        >
+                          <span className="font-mono text-[12px] text-muted-text mr-2">
+                            {task.task_key}
+                          </span>
+                          {task.title}
+                        </Link>
+                      </div>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <span className="font-mono text-mono-sm px-2 py-0.5 rounded bg-page-bg text-muted-text">
+                          {task.project_key}
+                        </span>
+                        <span
+                          className={`font-body text-body-sm tabular-nums ${
+                            task.is_overdue ? "text-status-red font-medium" : "text-muted-text"
+                          }`}
+                        >
+                          {formatDueDate(task.due_date)}
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            {/* Current Sprint */}
+            <section className="bg-surface border border-border-subtle rounded p-5 flex flex-col gap-4">
+              {currentSprint ? (
+                <>
+                  <div className="flex items-center justify-between pb-3 border-b border-border-subtle gap-3">
+                    <div>
+                      <Link
+                        to={`/sprints/${currentSprint.id}`}
+                        className="font-headline text-headline-md text-on-surface hover:text-foss-green-hover"
+                      >
+                        Current Sprint · {currentSprint.name}
+                      </Link>
+                      <p className="font-body text-body-sm text-muted-text">
+                        {currentSprint.project_name} ({currentSprint.start_date} – {currentSprint.end_date})
+                      </p>
+                    </div>
+                    <span className="font-mono text-mono-sm text-near-black bg-foss-green-tint px-2.5 py-1 rounded-full shrink-0">
+                      {currentSprint.tasks_done} / {currentSprint.tasks_total} tasks · {currentSprint.completion_pct}%
+                    </span>
                   </div>
-                  <div className="w-full h-1.5 bg-page-bg rounded-full overflow-hidden">
+                  <div className="w-full h-2 bg-page-bg rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-foss-green rounded-full"
-                      style={{ width: `${proj.progress}%` }}
+                      className="h-full bg-foss-green rounded-full transition-all"
+                      style={{ width: `${currentSprint.completion_pct}%` }}
                     />
                   </div>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* Open Tickets */}
-          <section className="bg-surface border border-border-subtle rounded p-5 flex flex-col gap-4">
-            <h2 className="font-headline text-headline-md text-on-surface pb-3 border-b border-border-subtle">
-              Open Tickets
-            </h2>
-            <ul className="divide-y divide-border-subtle">
-              {OPEN_TICKETS.map((t) => (
-                <li key={t.id} className="py-2.5 flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-body text-body-sm font-medium text-on-surface truncate">
-                      {t.title}
+                  <div className="flex items-center justify-between text-body-sm text-muted-text pt-1">
+                    <span>
+                      Burn-down (remaining {currentSprint.burndown?.unit || "tasks"})
+                    </span>
+                    <div className="flex items-center gap-4">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="w-2.5 h-0.5 bg-muted-text inline-block" /> Ideal
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="w-2.5 h-0.5 bg-foss-green inline-block" /> Actual
+                      </span>
+                    </div>
+                  </div>
+                  {series.length > 0 ? (
+                    <svg viewBox="0 0 400 90" className="w-full h-24" aria-label="Sprint burn-down chart">
+                      {idealPolyline && (
+                        <polyline
+                          fill="none"
+                          stroke="#8E9490"
+                          strokeDasharray="4 4"
+                          strokeWidth="1.5"
+                          points={idealPolyline}
+                        />
+                      )}
+                      {actualPolyline && (
+                        <polyline
+                          fill="none"
+                          stroke="#1DB954"
+                          strokeWidth="2.5"
+                          points={actualPolyline}
+                        />
+                      )}
+                    </svg>
+                  ) : (
+                    <p className="font-body text-body-sm text-muted-text py-4 text-center">
+                      No sprint scope points scheduled yet.
                     </p>
-                    <p className="font-mono text-[11px] text-muted-text">{t.id}</p>
-                  </div>
-                  <StatusBadge label={t.status} variant={t.variant} />
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          {/* Announcements */}
-          <section className="bg-surface border border-border-subtle rounded p-5 flex flex-col gap-4">
-            <h2 className="font-headline text-headline-md text-on-surface pb-3 border-b border-border-subtle">
-              Announcements
-            </h2>
-            <div className="flex flex-col gap-3">
-              {ANNOUNCEMENTS.map((a, idx) => (
-                <div key={idx} className="p-3 rounded bg-page-bg border border-border-subtle flex flex-col gap-1">
-                  <div className="flex items-center justify-between text-[12px] text-muted-text">
-                    <span className="font-medium text-on-surface">{a.author}</span>
-                    <span>{a.time}</span>
-                  </div>
-                  <p className="font-body text-body-sm text-body-text">{a.body}</p>
+                  )}
+                </>
+              ) : (
+                <div className="py-6 text-center space-y-2">
+                  <h2 className="font-headline text-headline-md text-on-surface">Current Sprint</h2>
+                  <p className="font-body text-body-sm text-muted-text">
+                    No active sprint in your accessible projects right now.
+                  </p>
+                  <Link
+                    to="/sprints"
+                    className="inline-block font-label text-label-sm text-foss-green-hover hover:underline"
+                  >
+                    Browse Sprints →
+                  </Link>
                 </div>
-              ))}
-            </div>
-          </section>
+              )}
+            </section>
+          </div>
+
+          {/* Right Column */}
+          <div className="lg:col-span-4 flex flex-col gap-6">
+            {/* My Projects */}
+            <section className="bg-surface border border-border-subtle rounded p-5 flex flex-col gap-4">
+              <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
+                <h2 className="font-headline text-headline-md text-on-surface">My Projects</h2>
+                <Link
+                  to="/projects"
+                  className="font-label text-label-sm text-foss-green-hover hover:underline"
+                >
+                  All →
+                </Link>
+              </div>
+              {projects.length === 0 ? (
+                <p className="font-body text-body-sm text-muted-text py-4 text-center">
+                  No active accessible projects yet.
+                </p>
+              ) : (
+                <div className="flex flex-col gap-3.5">
+                  {projects.map((proj) => (
+                    <Link
+                      key={proj.id}
+                      to={`/projects/${proj.id}`}
+                      className="flex flex-col gap-1.5 group"
+                    >
+                      <div className="flex items-center justify-between text-body-sm">
+                        <span className="font-medium text-on-surface group-hover:text-foss-green-hover truncate">
+                          {proj.key} · {proj.name}
+                        </span>
+                        <span className="font-mono text-mono-sm text-muted-text shrink-0">
+                          {proj.progress_pct}%
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 bg-page-bg rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-foss-green rounded-full"
+                          style={{ width: `${proj.progress_pct}%` }}
+                        />
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* Open Tickets */}
+            <section className="bg-surface border border-border-subtle rounded p-5 flex flex-col gap-4">
+              <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
+                <h2 className="font-headline text-headline-md text-on-surface">Open Tickets</h2>
+                <Link
+                  to="/tickets"
+                  className="font-label text-label-sm text-foss-green-hover hover:underline"
+                >
+                  All →
+                </Link>
+              </div>
+              {openTickets.length === 0 ? (
+                <p className="font-body text-body-sm text-muted-text py-4 text-center">
+                  No open visible tickets.
+                </p>
+              ) : (
+                <ul className="divide-y divide-border-subtle">
+                  {openTickets.map((t) => (
+                    <li key={t.id} className="py-2.5 flex items-start justify-between gap-3">
+                      <Link to={`/tickets/${t.id}`} className="min-w-0 group flex-1">
+                        <p className="font-body text-body-sm font-medium text-on-surface group-hover:text-foss-green-hover truncate">
+                          {t.subject}
+                        </p>
+                        <p className="font-mono text-[11px] text-muted-text">{t.ticket_key}</p>
+                      </Link>
+                      <StatusBadge
+                        label={t.is_overdue ? "Overdue" : t.status.replace("_", " ")}
+                        variant={t.is_overdue ? "red" : ticketStatusVariant(t.status)}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            {/* Announcements */}
+            <section className="bg-surface border border-border-subtle rounded p-5 flex flex-col gap-4">
+              <h2 className="font-headline text-headline-md text-on-surface pb-3 border-b border-border-subtle">
+                Announcements
+              </h2>
+              {announcements.length === 0 ? (
+                <p className="font-body text-body-sm text-muted-text py-4 text-center">
+                  No announcements yet.
+                </p>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {announcements.map((a) => (
+                    <div
+                      key={a.id}
+                      className="p-3 rounded bg-page-bg border border-border-subtle flex flex-col gap-1"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[12px] text-muted-text">
+                        <span className="font-medium text-on-surface truncate">
+                          {a.author_name} · {a.author_role}
+                        </span>
+                        {a.is_pinned && (
+                          <span className="px-1.5 py-0.5 rounded bg-foss-green-tint text-foss-green-hover font-label text-[10px]">
+                            Pinned
+                          </span>
+                        )}
+                      </div>
+                      {a.title && (
+                        <p className="font-label text-label-sm text-on-surface">{a.title}</p>
+                      )}
+                      <p className="font-body text-body-sm text-body-text whitespace-pre-line">
+                        {a.body}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
         </div>
       </div>
     </AppShell>

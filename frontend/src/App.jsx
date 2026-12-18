@@ -3,12 +3,15 @@ import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import { AdminRoute, ProtectedRoute } from "./components/ProtectedRoute.jsx";
 import { AuthProvider } from "./context/AuthContext.jsx";
 import AccessDeniedPage from "./pages/AccessDeniedPage.jsx";
+import AdminDashboardPage from "./pages/AdminDashboardPage.jsx";
 import AllProjectsAdminPage from "./pages/AllProjectsAdminPage.jsx";
 import AllTicketsAdminPage from "./pages/AllTicketsAdminPage.jsx";
 import AuditLogPage from "./pages/AuditLogPage.jsx";
 import ClubSettingsPage from "./pages/ClubSettingsPage.jsx";
 import CreateEditProjectPage from "./pages/CreateEditProjectPage.jsx";
 import CreateTicketPage from "./pages/CreateTicketPage.jsx";
+import GlobalSearchPage from "./pages/GlobalSearchPage.jsx";
+import HelpContactPage from "./pages/HelpContactPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import MaintenancePage from "./pages/MaintenancePage.jsx";
 import MemberDashboardPage from "./pages/MemberDashboardPage.jsx";
@@ -61,6 +64,8 @@ export default function App() {
               <Route path="/team" element={<TeamDirectoryPage />} />
               <Route path="/team/:memberId" element={<MemberProfilePage />} />
               <Route path="/notifications" element={<NotificationsPage />} />
+              <Route path="/search" element={<GlobalSearchPage />} />
+              <Route path="/help" element={<HelpContactPage />} />
               <Route path="/projects/:projectId" element={<ProjectOverviewPage />} />
               <Route path="/projects/:projectId/board" element={<ProjectBoardPage />} />
               <Route path="/projects/:projectId/backlog" element={<ProjectBacklogPage />} />
@@ -69,6 +74,7 @@ export default function App() {
             </Route>
 
             <Route element={<AdminRoute />}>
+              <Route path="/admin" element={<AdminDashboardPage />} />
               <Route path="/admin/members" element={<MembersManagementPage />} />
               <Route path="/admin/roles" element={<RolesPermissionsPage />} />
               <Route path="/admin/projects" element={<AllProjectsAdminPage />} />

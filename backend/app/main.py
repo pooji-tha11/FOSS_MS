@@ -13,12 +13,15 @@ from app.routers.audit_logs import router as audit_logs_router
 from app.routers.attachments import router as attachments_router
 from app.routers.auth import router as auth_router
 from app.routers.club_settings import router as club_settings_router
+from app.routers.dashboards import router as dashboards_router
+from app.routers.help import router as help_router
 from app.routers.members import router as members_router
 from app.routers.notifications import router as notifications_router
 from app.routers.profile import router as profile_router
 from app.routers.projects import admin_router as admin_projects_router
 from app.routers.projects import router as projects_router
 from app.routers.roles import router as roles_router
+from app.routers.search import router as search_router
 from app.routers.sprints import router as sprints_router
 from app.routers.tasks import router as tasks_router
 from app.routers.team import router as team_router
@@ -72,6 +75,9 @@ app.include_router(admin_tickets_router)
 app.include_router(sprints_router)
 app.include_router(notifications_router)
 app.include_router(team_router)
+app.include_router(search_router)
+app.include_router(dashboards_router)
+app.include_router(help_router)
 
 
 @app.get("/api/v1/health")
