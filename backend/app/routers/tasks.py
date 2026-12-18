@@ -30,6 +30,7 @@ from app.services.attachments import (
     store_attachment_bytes,
 )
 from app.services.auth import log_audit, verify_csrf
+from app.services.notifications import notify_task_assigned, notify_task_mentions
 from app.services.sanitize import sanitize_markdown
 
 router = APIRouter(prefix="/api/v1", tags=["tasks"])
@@ -578,7 +579,7 @@ def create_task(
     """Create a task with concurrency-safe sequential key (e.g. FOSS-1) and sanitized description."""
     verify_csrf(request)
     project = _require_project_task_action(db, project_id, user, "create")
-    _validate_assignee(project, payload.assignee_id)
+    assigned_user = _validate_assignee(project, payload.assignee_id)
 
     # Atomic increment in SQLite write transaction prevents duplicate keys under concurrency
     row = db.execute(
@@ -632,6 +633,10 @@ def create_task(
         summary=f"Created {task_key} in {project.key}",
         ip_address=request.client.host if request.client else None,
     )
+    if assigned_user is not None:
+        notify_task_assigned(db, task=task, project=project, assignee=assigned_user, actor=user)
+    if clean_desc:
+        notify_task_mentions(db, task=task, project=project, text=clean_desc, actor=user)
     db.commit()
     loaded = _load_task(db, task.id)
     return {"task": _serialize_task_detail(loaded, project, user, db=db)}
@@ -670,10 +675,12 @@ def update_task(
             task.title = cleaned[:200]
             changes.append("updated title")
 
+    new_desc_for_mentions: Optional[str] = None
     if payload.description_md is not None:
         clean_desc = sanitize_markdown(payload.description_md) or None
         if clean_desc != task.description_md:
             task.description_md = clean_desc
+            new_desc_for_mentions = clean_desc
             changes.append("updated description")
 
     if payload.status is not None and payload.status != task.status:
@@ -697,9 +704,11 @@ def update_task(
         task.priority = payload.priority
         changes.append(f"set priority to {payload.priority}")
 
+    newly_assigned_user: Optional[User] = None
     if "assignee_id" in payload.model_fields_set and payload.assignee_id != task.assignee_id:
         assignee = _validate_assignee(project, payload.assignee_id)
         task.assignee_id = payload.assignee_id
+        newly_assigned_user = assignee
         changes.append(f"assigned to {assignee.full_name}" if assignee else "unassigned task")
 
     if "due_date" in payload.model_fields_set and payload.due_date != task.due_date:
@@ -719,6 +728,10 @@ def update_task(
 
     if changes:
         _record_task_activity(db, task.id, user, "; ".join(changes))
+    if newly_assigned_user is not None:
+        notify_task_assigned(db, task=task, project=project, assignee=newly_assigned_user, actor=user)
+    if new_desc_for_mentions:
+        notify_task_mentions(db, task=task, project=project, text=new_desc_for_mentions, actor=user)
 
     db.commit()
     loaded = _load_task(db, task.id)
@@ -948,6 +961,7 @@ def add_comment(
     comment = TaskComment(task_id=task.id, author_id=user.id, body_md=payload.body_md)
     db.add(comment)
     _record_task_activity(db, task.id, user, "commented on task")
+    notify_task_mentions(db, task=task, project=project, text=payload.body_md, actor=user)
     db.commit()
     loaded = _load_task(db, task.id)
     return {"task": _serialize_task_detail(loaded, project, user, db=db)}

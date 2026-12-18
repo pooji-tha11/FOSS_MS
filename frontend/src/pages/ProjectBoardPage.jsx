@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import AppShell from "../components/AppShell.jsx";
 import CreateTaskModal from "../components/CreateTaskModal.jsx";
 import TaskDetailDrawer from "../components/TaskDetailDrawer.jsx";
@@ -35,6 +35,7 @@ function getInitials(name = "") {
 
 export default function ProjectBoardPage() {
   const { projectId } = useParams();
+  const [searchParams] = useSearchParams();
   const { user } = useAuth();
 
   const [project, setProject] = useState(null);
@@ -91,6 +92,16 @@ export default function ProjectBoardPage() {
     setLoading(true);
     loadBoard();
   }, [loadBoard]);
+
+  useEffect(() => {
+    const taskParam = searchParams.get("task");
+    if (taskParam) {
+      const parsed = Number(taskParam);
+      if (Number.isInteger(parsed) && parsed > 0) {
+        setSelectedTaskId(parsed);
+      }
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     const onTaskCreated = (e) => {

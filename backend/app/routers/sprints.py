@@ -24,6 +24,12 @@ from app.models import (
 from app.routers.projects import _get_visible_project_or_404
 from app.routers.tasks import _attachment_counts_map, _serialize_task_card
 from app.services.auth import log_audit, verify_csrf
+from app.services.notifications import (
+    dispatch_notification,
+    notify_sprint_update,
+    resolve_mentions,
+    user_can_access_project,
+)
 from app.services.sanitize import sanitize_markdown
 
 router = APIRouter(prefix="/api/v1", tags=["sprints"])
@@ -644,6 +650,7 @@ def start_sprint(
         summary=f"Started sprint {sprint.public_id} in {project.key}",
         ip_address=request.client.host if request.client else None,
     )
+    notify_sprint_update(db, sprint=sprint, project=project, actor=user, event_verb="started")
     db.commit()
     return _serialize_planning_bundle(db, sprint, project, user)
 
@@ -696,6 +703,7 @@ def complete_sprint(
         summary=f"Completed sprint {sprint.public_id} in {project.key}",
         ip_address=request.client.host if request.client else None,
     )
+    notify_sprint_update(db, sprint=sprint, project=project, actor=user, event_verb="completed")
     db.commit()
     return _serialize_planning_bundle(db, sprint, project, user)
 
@@ -834,6 +842,17 @@ def add_retro_card(
         owner_id=payload.owner_id,
     )
     db.add(card)
+    for mentioned in resolve_mentions(db, payload.content):
+        if user_can_access_project(project, mentioned):
+            dispatch_notification(
+                db,
+                recipient=mentioned,
+                actor=user,
+                category="mention",
+                title=f"{user.full_name} mentioned you in {sprint.name} Retrospective",
+                target_url=f"/sprints/{sprint.id}/retro",
+                email_subject=f"[{project.key}] Mention in {sprint.name} Retrospective",
+            )
     db.commit()
     return _serialize_retro_state(db, sprint, project, user)
 

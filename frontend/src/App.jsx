@@ -12,11 +12,13 @@ import CreateTicketPage from "./pages/CreateTicketPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import MaintenancePage from "./pages/MaintenancePage.jsx";
 import MemberDashboardPage from "./pages/MemberDashboardPage.jsx";
+import MemberProfilePage from "./pages/MemberProfilePage.jsx";
 import MembersManagementPage from "./pages/MembersManagementPage.jsx";
 import MyProfilePage from "./pages/MyProfilePage.jsx";
 import MyProjectsPage from "./pages/MyProjectsPage.jsx";
 import MyTasksPage from "./pages/MyTasksPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
+import NotificationsPage from "./pages/NotificationsPage.jsx";
 import ProfileSetupWizardPage from "./pages/ProfileSetupWizardPage.jsx";
 import ProjectBacklogPage from "./pages/ProjectBacklogPage.jsx";
 import ProjectBoardPage from "./pages/ProjectBoardPage.jsx";
@@ -28,6 +30,7 @@ import SessionExpiredPage from "./pages/SessionExpiredPage.jsx";
 import SprintDetailPage from "./pages/SprintDetailPage.jsx";
 import SprintRetroPage from "./pages/SprintRetroPage.jsx";
 import SprintsListPage from "./pages/SprintsListPage.jsx";
+import TeamDirectoryPage from "./pages/TeamDirectoryPage.jsx";
 import TicketDetailPage from "./pages/TicketDetailPage.jsx";
 import TicketsListPage from "./pages/TicketsListPage.jsx";
 
@@ -55,6 +58,9 @@ export default function App() {
               <Route path="/tickets" element={<TicketsListPage />} />
               <Route path="/tickets/new" element={<CreateTicketPage />} />
               <Route path="/tickets/:ticketId" element={<TicketDetailPage />} />
+              <Route path="/team" element={<TeamDirectoryPage />} />
+              <Route path="/team/:memberId" element={<MemberProfilePage />} />
+              <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/projects/:projectId" element={<ProjectOverviewPage />} />
               <Route path="/projects/:projectId/board" element={<ProjectBoardPage />} />
               <Route path="/projects/:projectId/backlog" element={<ProjectBacklogPage />} />

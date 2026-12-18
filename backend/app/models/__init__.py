@@ -27,13 +27,14 @@ from app.models.phase2 import (
     TaskLabel,
     TaskSubtask,
 )
-from app.models.phase3 import Ticket, TicketActivity, TicketMessage
+from app.models.phase3 import Notification, Ticket, TicketActivity, TicketMessage
 
 __all__ = [
     "Attachment",
     "AuditLog",
     "ClubSettings",
     "Invitation",
+    "Notification",
     "NotificationPreference",
     "Project",
     "ProjectLabel",

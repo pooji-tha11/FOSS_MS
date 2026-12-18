@@ -1,6 +1,7 @@
-import { useState } from "react";
-import { Link, NavLink, useNavigate, useParams } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Link, NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
+import { apiFetch } from "../utils/api.js";
 import BrandMark from "./BrandMark.jsx";
 import CreateTaskModal from "./CreateTaskModal.jsx";
 
@@ -10,8 +11,8 @@ const MEMBER_NAV = [
   { to: "/my-tasks", icon: "check_circle", label: "My Tasks" },
   { to: "/sprints", icon: "sprint", label: "Sprints" },
   { to: "/tickets", icon: "confirmation_number", label: "Tickets" },
-  { to: "/team", icon: "group", label: "Team Directory", soon: true },
-  { to: "/notifications", icon: "notifications", label: "Notifications", soon: true },
+  { to: "/team", icon: "group", label: "Team Directory" },
+  { to: "/notifications", icon: "notifications", label: "Notifications" },
   { to: "/profile", icon: "person", label: "Profile" },
   { to: "/help", icon: "help", label: "Help and Contact", soon: true },
 ];
@@ -37,14 +38,65 @@ function getInitials(name = "") {
 export default function AppShell({ children, breadcrumb }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const { projectId } = useParams();
   const [collapsed, setCollapsed] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [recentNotifications, setRecentNotifications] = useState([]);
 
   const isAdmin = user?.role === "club_admin";
   const initials = getInitials(user?.full_name);
+
+  const loadNotifications = useCallback(async () => {
+    if (!user) return;
+    try {
+      const data = await apiFetch("/api/v1/notifications?limit=8");
+      setRecentNotifications(data.items || []);
+      setUnreadCount(data.unread_count ?? 0);
+    } catch {
+      // Non-blocking topbar indicator
+    }
+  }, [user]);
+
+  useEffect(() => {
+    loadNotifications();
+  }, [loadNotifications, location.pathname]);
+
+  useEffect(() => {
+    const handler = () => {
+      loadNotifications();
+    };
+    window.addEventListener("foss:notifications-updated", handler);
+    return () => window.removeEventListener("foss:notifications-updated", handler);
+  }, [loadNotifications]);
+
+  async function handleNotifClick(item) {
+    setNotifOpen(false);
+    if (!item.is_read) {
+      try {
+        await apiFetch(`/api/v1/notifications/${item.id}/read`, { method: "POST" });
+        window.dispatchEvent(new CustomEvent("foss:notifications-updated"));
+      } catch {
+        // Ignore transient mark-read failure before navigation
+      }
+    }
+    if (item.target_url) {
+      navigate(item.target_url);
+    }
+  }
+
+  async function handleMarkAllRead() {
+    try {
+      await apiFetch("/api/v1/notifications/read-all", { method: "POST" });
+      window.dispatchEvent(new CustomEvent("foss:notifications-updated"));
+    } catch {
+      // Non-blocking
+    }
+  }
 
   async function handleLogout() {
     await logout();
@@ -283,18 +335,95 @@ export default function AppShell({ children, breadcrumb }) {
               )}
             </div>
 
-            <button
-              type="button"
-              aria-label="Notifications"
-              className="relative inline-flex items-center justify-center w-9 h-9 rounded-sm text-body-text hover:bg-page-bg"
-            >
-              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-                notifications
-              </span>
-              <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-foss-green text-on-dark text-[10px] font-mono flex items-center justify-center">
-                3
-              </span>
-            </button>
+            <div className="relative">
+              <button
+                type="button"
+                aria-label="Notifications"
+                onClick={() => {
+                  setCreateOpen(false);
+                  setUserMenuOpen(false);
+                  setNotifOpen((prev) => {
+                    const next = !prev;
+                    if (next) loadNotifications();
+                    return next;
+                  });
+                }}
+                className="relative inline-flex items-center justify-center w-9 h-9 rounded-sm text-body-text hover:bg-page-bg"
+              >
+                <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+                  notifications
+                </span>
+                {unreadCount > 0 && (
+                  <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-foss-green text-on-dark text-[10px] font-mono flex items-center justify-center">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <div className="absolute right-0 mt-1.5 w-80 bg-surface border border-border-subtle rounded shadow-md z-30 overflow-hidden">
+                  <div className="px-3.5 py-2.5 border-b border-border-subtle flex items-center justify-between">
+                    <span className="font-label text-label-sm text-on-surface">
+                      Notifications
+                    </span>
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleMarkAllRead}
+                        className="font-label text-[11px] text-foss-green-hover hover:underline"
+                      >
+                        Mark all read
+                      </button>
+                    )}
+                  </div>
+
+                  {recentNotifications.length === 0 ? (
+                    <div className="px-4 py-6 text-center text-body-sm text-muted-text">
+                      You are all caught up
+                    </div>
+                  ) : (
+                    <div className="max-h-80 overflow-y-auto divide-y divide-border-subtle">
+                      {recentNotifications.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => handleNotifClick(item)}
+                          className={`w-full px-3.5 py-2.5 text-left hover:bg-page-bg flex items-start gap-2.5 transition-colors duration-state-change ${
+                            item.is_read ? "bg-surface" : "bg-foss-green-tint/30"
+                          }`}
+                        >
+                          <span
+                            className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${
+                              item.is_read ? "bg-transparent" : "bg-foss-green"
+                            }`}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="font-body text-[12px] text-on-surface line-clamp-2">
+                              {item.title}
+                            </p>
+                            {item.actor_name && (
+                              <p className="font-body text-[11px] text-muted-text mt-0.5 truncate">
+                                {item.actor_name}
+                              </p>
+                            )}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="px-3.5 py-2 border-t border-border-subtle bg-page-bg text-center">
+                    <Link
+                      to="/notifications"
+                      onClick={() => setNotifOpen(false)}
+                      className="font-label text-[12px] text-foss-green-hover hover:underline"
+                    >
+                      View all notifications
+                    </Link>
+                  </div>
+                </div>
+              )}
+            </div>
 
             <div className="relative">
               <button

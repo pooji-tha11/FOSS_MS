@@ -28,6 +28,7 @@ from app.services.attachments import (
     store_attachment_bytes,
 )
 from app.services.auth import log_audit, verify_csrf
+from app.services.notifications import notify_ticket_mentions, notify_ticket_reply
 from app.services.sanitize import sanitize_markdown
 
 router = APIRouter(prefix="/api/v1", tags=["tickets"])
@@ -534,6 +535,9 @@ def create_ticket(
     )
     db.commit()
     loaded = _load_ticket(db, ticket.id)
+    if clean_desc:
+        notify_ticket_mentions(db, ticket=loaded, text=clean_desc, actor=user)
+        db.commit()
     return {"ticket": _serialize_ticket_detail(db, loaded, user)}
 
 
@@ -706,6 +710,8 @@ def add_ticket_message(
     db.flush()
     ticket.last_activity_at = utcnow()
     _record_ticket_activity(db, ticket.id, user, "replied to thread")
+    notify_ticket_reply(db, ticket=ticket, actor=user)
+    notify_ticket_mentions(db, ticket=ticket, text=payload.body_md, actor=user)
     db.commit()
     loaded = _load_ticket(db, ticket.id)
     return {"message_id": msg.id, "ticket": _serialize_ticket_detail(db, loaded, user)}

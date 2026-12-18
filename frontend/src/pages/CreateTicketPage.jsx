@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import AppShell from "../components/AppShell.jsx";
 import { apiFetch } from "../utils/api.js";
 
@@ -43,6 +43,9 @@ export default function CreateTicketPage() {
   const [error, setError] = useState("");
   const [createdFallbackId, setCreatedFallbackId] = useState(null);
 
+  const [searchParams] = useSearchParams();
+  const preselectedTo = searchParams.get("to");
+
   useEffect(() => {
     let cancelled = false;
     apiFetch("/api/v1/tickets/form-options")
@@ -51,7 +54,9 @@ export default function CreateTicketPage() {
         const recs = data.recipients || [];
         setRecipients(recs);
         setProjects(data.projects || []);
-        if (recs.length > 0) {
+        if (preselectedTo && recs.some((r) => String(r.id) === String(preselectedTo))) {
+          setAssigneeId(String(preselectedTo));
+        } else if (recs.length > 0) {
           setAssigneeId(String(recs[0].id));
         }
       })
