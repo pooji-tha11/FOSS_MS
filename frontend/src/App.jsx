@@ -18,12 +18,16 @@ import MyProjectsPage from "./pages/MyProjectsPage.jsx";
 import MyTasksPage from "./pages/MyTasksPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
 import ProfileSetupWizardPage from "./pages/ProfileSetupWizardPage.jsx";
+import ProjectBacklogPage from "./pages/ProjectBacklogPage.jsx";
 import ProjectBoardPage from "./pages/ProjectBoardPage.jsx";
 import ProjectOverviewPage from "./pages/ProjectOverviewPage.jsx";
 import ProjectSettingsPage from "./pages/ProjectSettingsPage.jsx";
 import RolesPermissionsPage from "./pages/RolesPermissionsPage.jsx";
 import ServerErrorPage from "./pages/ServerErrorPage.jsx";
 import SessionExpiredPage from "./pages/SessionExpiredPage.jsx";
+import SprintDetailPage from "./pages/SprintDetailPage.jsx";
+import SprintRetroPage from "./pages/SprintRetroPage.jsx";
+import SprintsListPage from "./pages/SprintsListPage.jsx";
 import TicketDetailPage from "./pages/TicketDetailPage.jsx";
 import TicketsListPage from "./pages/TicketsListPage.jsx";
 
@@ -45,11 +49,15 @@ export default function App() {
               <Route path="/dashboard" element={<MemberDashboardPage />} />
               <Route path="/projects" element={<MyProjectsPage />} />
               <Route path="/my-tasks" element={<MyTasksPage />} />
+              <Route path="/sprints" element={<SprintsListPage />} />
+              <Route path="/sprints/:sprintId" element={<SprintDetailPage />} />
+              <Route path="/sprints/:sprintId/retro" element={<SprintRetroPage />} />
               <Route path="/tickets" element={<TicketsListPage />} />
               <Route path="/tickets/new" element={<CreateTicketPage />} />
               <Route path="/tickets/:ticketId" element={<TicketDetailPage />} />
               <Route path="/projects/:projectId" element={<ProjectOverviewPage />} />
               <Route path="/projects/:projectId/board" element={<ProjectBoardPage />} />
+              <Route path="/projects/:projectId/backlog" element={<ProjectBacklogPage />} />
               <Route path="/projects/:projectId/settings" element={<ProjectSettingsPage />} />
               <Route path="/profile" element={<MyProfilePage />} />
             </Route>

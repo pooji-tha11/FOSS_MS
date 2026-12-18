@@ -330,6 +330,7 @@ def _serialize_task_card(task: Task, attachments_count: int = 0) -> dict:
         "subtasks_total": len(task.subtasks),
         "subtasks_done": done_subtasks,
         "attachments_count": attachments_count,
+        "completed_at": task.completed_at.isoformat() if task.completed_at else None,
     }
 
 
@@ -609,6 +610,7 @@ def create_task(
         position=next_pos,
         reporter_id=user.id,
         assignee_id=payload.assignee_id,
+        completed_at=datetime.now(timezone.utc) if payload.status == "done" else None,
     )
     db.add(task)
     db.flush()
@@ -677,7 +679,12 @@ def update_task(
     if payload.status is not None and payload.status != task.status:
         old_lbl = STATUS_LABELS.get(task.status, task.status)
         new_lbl = STATUS_LABELS[payload.status]
+        was_done = task.status == "done"
         task.status = payload.status
+        if payload.status == "done":
+            task.completed_at = datetime.now(timezone.utc)
+        elif was_done:
+            task.completed_at = None
         max_pos = db.scalar(
             select(func.max(Task.position)).where(
                 Task.project_id == project.id, Task.status == payload.status, Task.id != task.id
@@ -751,6 +758,11 @@ def move_task(
     insert_at = min(payload.position, len(target_siblings))
     reordered = list(target_siblings)
     task.status = new_status
+    if old_status != new_status:
+        if new_status == "done":
+            task.completed_at = datetime.now(timezone.utc)
+        elif old_status == "done":
+            task.completed_at = None
     reordered.insert(insert_at, task)
     for idx, t in enumerate(reordered):
         t.position = idx

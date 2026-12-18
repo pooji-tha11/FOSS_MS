@@ -13,6 +13,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -67,6 +68,9 @@ class Project(Base):
     tasks: Mapped[list["Task"]] = relationship(
         back_populates="project", cascade="all, delete-orphan"
     )
+    sprints: Mapped[list["Sprint"]] = relationship(
+        back_populates="project", cascade="all, delete-orphan"
+    )
 
 
 class ProjectMember(Base):
@@ -106,6 +110,56 @@ class ProjectLabel(Base):
     project: Mapped["Project"] = relationship(back_populates="labels")
 
 
+class Sprint(Base):
+    """Project delivery sprint (at most one active sprint per project)."""
+
+    __tablename__ = "sprints"
+    __table_args__ = (
+        Index(
+            "uq_one_active_sprint_per_project",
+            "project_id",
+            unique=True,
+            sqlite_where=text("status = 'active'"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    public_id: Mapped[str] = mapped_column(String(40), unique=True, nullable=False, index=True)
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(150), nullable=False)
+    goal: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="planned", nullable=False, index=True)
+    capacity_points: Mapped[int] = mapped_column(Integer, default=20, nullable=False)
+    start_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    end_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    retro_finished_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    retro_finished_by_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_by_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+    project: Mapped["Project"] = relationship(back_populates="sprints")
+    tasks: Mapped[list["Task"]] = relationship(
+        back_populates="sprint", order_by="Task.position.asc(), Task.id.asc()"
+    )
+    retro_cards: Mapped[list["RetroCard"]] = relationship(
+        back_populates="sprint",
+        cascade="all, delete-orphan",
+        order_by="RetroCard.created_at.asc(), RetroCard.id.asc()",
+    )
+    retro_finished_by: Mapped[Optional["User"]] = relationship("User", foreign_keys=[retro_finished_by_id])
+
+
 class Task(Base):
     """Kanban board task inside a project."""
 
@@ -116,7 +170,11 @@ class Task(Base):
     project_id: Mapped[int] = mapped_column(
         ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    sprint_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    sprint_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("sprints.id", name="fk_tasks_sprint_id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     description_md: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(30), default="todo", nullable=False)
@@ -130,12 +188,14 @@ class Task(Base):
     assignee_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
+    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
     )
 
     project: Mapped["Project"] = relationship(back_populates="tasks")
+    sprint: Mapped[Optional["Sprint"]] = relationship(back_populates="tasks")
     reporter: Mapped[Optional["User"]] = relationship("User", foreign_keys=[reporter_id])
     assignee: Mapped[Optional["User"]] = relationship("User", foreign_keys=[assignee_id])
     labels: Mapped[list["ProjectLabel"]] = relationship(
@@ -242,3 +302,47 @@ class Attachment(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     uploader: Mapped[Optional["User"]] = relationship("User")
+
+
+class RetroCard(Base):
+    """Sprint Retrospective card (went_well, to_improve, action_item)."""
+
+    __tablename__ = "retro_cards"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    sprint_id: Mapped[int] = mapped_column(
+        ForeignKey("sprints.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    author_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    column_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    owner_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    sprint: Mapped["Sprint"] = relationship(back_populates="retro_cards")
+    author: Mapped[Optional["User"]] = relationship("User", foreign_keys=[author_id])
+    owner: Mapped[Optional["User"]] = relationship("User", foreign_keys=[owner_id])
+    votes: Mapped[list["RetroVote"]] = relationship(
+        back_populates="card", cascade="all, delete-orphan"
+    )
+
+
+class RetroVote(Base):
+    """Upvote by one user on one retro card (max 3 per user per sprint, 1 per card)."""
+
+    __tablename__ = "retro_votes"
+
+    card_id: Mapped[int] = mapped_column(
+        ForeignKey("retro_cards.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    card: Mapped["RetroCard"] = relationship(back_populates="votes")
+    user: Mapped["User"] = relationship("User")

@@ -8,7 +8,7 @@ const MEMBER_NAV = [
   { to: "/dashboard", icon: "dashboard", label: "Dashboard" },
   { to: "/projects", icon: "folder_open", label: "Projects" },
   { to: "/my-tasks", icon: "check_circle", label: "My Tasks" },
-  { to: "/sprints", icon: "sprint", label: "Sprints", soon: true },
+  { to: "/sprints", icon: "sprint", label: "Sprints" },
   { to: "/tickets", icon: "confirmation_number", label: "Tickets" },
   { to: "/team", icon: "group", label: "Team Directory", soon: true },
   { to: "/notifications", icon: "notifications", label: "Notifications", soon: true },

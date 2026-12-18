@@ -18,6 +18,7 @@ from app.routers.profile import router as profile_router
 from app.routers.projects import admin_router as admin_projects_router
 from app.routers.projects import router as projects_router
 from app.routers.roles import router as roles_router
+from app.routers.sprints import router as sprints_router
 from app.routers.tasks import router as tasks_router
 from app.routers.tickets import admin_router as admin_tickets_router
 from app.routers.tickets import router as tickets_router
@@ -66,6 +67,7 @@ app.include_router(tasks_router)
 app.include_router(attachments_router)
 app.include_router(tickets_router)
 app.include_router(admin_tickets_router)
+app.include_router(sprints_router)
 
 
 @app.get("/api/v1/health")

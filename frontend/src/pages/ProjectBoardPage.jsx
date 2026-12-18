@@ -293,6 +293,18 @@ export default function ProjectBoardPage() {
                 <span className="py-3 border-b-2 border-foss-green font-label text-label-lg text-on-surface">
                   Board
                 </span>
+                <Link
+                  to={`/projects/${project.id}/backlog`}
+                  className="py-3 border-b-2 border-transparent font-label text-label-lg text-muted-text hover:text-on-surface"
+                >
+                  Backlog
+                </Link>
+                <Link
+                  to={`/sprints?project_id=${project.id}`}
+                  className="py-3 border-b-2 border-transparent font-label text-label-lg text-muted-text hover:text-on-surface"
+                >
+                  Sprints
+                </Link>
                 {canManageSettings && (
                   <Link
                     to={`/projects/${project.id}/settings`}
