@@ -4,9 +4,11 @@ import { AdminRoute, ProtectedRoute } from "./components/ProtectedRoute.jsx";
 import { AuthProvider } from "./context/AuthContext.jsx";
 import AccessDeniedPage from "./pages/AccessDeniedPage.jsx";
 import AllProjectsAdminPage from "./pages/AllProjectsAdminPage.jsx";
+import AllTicketsAdminPage from "./pages/AllTicketsAdminPage.jsx";
 import AuditLogPage from "./pages/AuditLogPage.jsx";
 import ClubSettingsPage from "./pages/ClubSettingsPage.jsx";
 import CreateEditProjectPage from "./pages/CreateEditProjectPage.jsx";
+import CreateTicketPage from "./pages/CreateTicketPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import MaintenancePage from "./pages/MaintenancePage.jsx";
 import MemberDashboardPage from "./pages/MemberDashboardPage.jsx";
@@ -22,6 +24,8 @@ import ProjectSettingsPage from "./pages/ProjectSettingsPage.jsx";
 import RolesPermissionsPage from "./pages/RolesPermissionsPage.jsx";
 import ServerErrorPage from "./pages/ServerErrorPage.jsx";
 import SessionExpiredPage from "./pages/SessionExpiredPage.jsx";
+import TicketDetailPage from "./pages/TicketDetailPage.jsx";
+import TicketsListPage from "./pages/TicketsListPage.jsx";
 
 export default function App() {
   return (
@@ -41,6 +45,9 @@ export default function App() {
               <Route path="/dashboard" element={<MemberDashboardPage />} />
               <Route path="/projects" element={<MyProjectsPage />} />
               <Route path="/my-tasks" element={<MyTasksPage />} />
+              <Route path="/tickets" element={<TicketsListPage />} />
+              <Route path="/tickets/new" element={<CreateTicketPage />} />
+              <Route path="/tickets/:ticketId" element={<TicketDetailPage />} />
               <Route path="/projects/:projectId" element={<ProjectOverviewPage />} />
               <Route path="/projects/:projectId/board" element={<ProjectBoardPage />} />
               <Route path="/projects/:projectId/settings" element={<ProjectSettingsPage />} />
@@ -53,6 +60,7 @@ export default function App() {
               <Route path="/admin/projects" element={<AllProjectsAdminPage />} />
               <Route path="/admin/projects/new" element={<CreateEditProjectPage />} />
               <Route path="/admin/projects/:projectId/edit" element={<CreateEditProjectPage />} />
+              <Route path="/admin/tickets" element={<AllTicketsAdminPage />} />
               <Route path="/admin/audit-log" element={<AuditLogPage />} />
               <Route path="/admin/settings" element={<ClubSettingsPage />} />
             </Route>

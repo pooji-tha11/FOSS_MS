@@ -9,7 +9,7 @@ const MEMBER_NAV = [
   { to: "/projects", icon: "folder_open", label: "Projects" },
   { to: "/my-tasks", icon: "check_circle", label: "My Tasks" },
   { to: "/sprints", icon: "sprint", label: "Sprints", soon: true },
-  { to: "/tickets", icon: "confirmation_number", label: "Tickets", soon: true },
+  { to: "/tickets", icon: "confirmation_number", label: "Tickets" },
   { to: "/team", icon: "group", label: "Team Directory", soon: true },
   { to: "/notifications", icon: "notifications", label: "Notifications", soon: true },
   { to: "/profile", icon: "person", label: "Profile" },
@@ -20,7 +20,7 @@ const ADMIN_NAV = [
   { to: "/admin/members", icon: "manage_accounts", label: "Members Management" },
   { to: "/admin/roles", icon: "admin_panel_settings", label: "Roles and Permissions" },
   { to: "/admin/projects", icon: "workspaces", label: "All Projects" },
-  { to: "/admin/tickets", icon: "inbox", label: "All Tickets", soon: true },
+  { to: "/admin/tickets", icon: "inbox", label: "All Tickets" },
   { to: "/admin/audit-log", icon: "history", label: "Audit Log" },
   { to: "/admin/settings", icon: "settings", label: "Settings" },
 ];
@@ -257,12 +257,14 @@ export default function AppShell({ children, breadcrumb }) {
                   </button>
                   <button
                     type="button"
-                    disabled
-                    title="Coming in Phase 3"
-                    className="w-full px-3 py-2 text-left text-body-sm text-muted-text opacity-60 cursor-not-allowed flex items-center gap-2"
+                    onClick={() => {
+                      setCreateOpen(false);
+                      navigate("/tickets/new");
+                    }}
+                    className="w-full px-3 py-2 text-left text-body-sm text-on-surface hover:bg-page-bg flex items-center gap-2"
                   >
                     <span className="material-symbols-outlined text-[16px]">confirmation_number</span>
-                    New Ticket (Phase 3)
+                    New Ticket
                   </button>
                   {isAdmin && (
                     <button

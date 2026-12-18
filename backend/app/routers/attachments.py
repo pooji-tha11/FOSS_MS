@@ -6,26 +6,41 @@ from sqlalchemy.orm import Session as DbSession
 
 from app.database import get_db
 from app.dependencies.auth import get_current_user
-from app.models import Attachment, Project, RolePermission, TaskActivity, User
+from app.models import Attachment, Project, RolePermission, TaskActivity, TicketActivity, TicketMessage, User
 from app.routers.tasks import _load_task, _require_task_with_action, _serialize_task_detail
+from app.routers.tickets import (
+    _get_visible_ticket_or_404,
+    _load_ticket,
+    _serialize_ticket_detail,
+    can_delete_ticket_attachment,
+)
 from app.services.attachments import build_attachment_download_response, delete_attachment_record
 from app.services.auth import log_audit, verify_csrf
 
 router = APIRouter(prefix="/api/v1", tags=["attachments"])
 
 
-def _require_tasks_view_permission(db: DbSession, user: User) -> None:
+def _require_resource_view_permission(db: DbSession, user: User, resource: str) -> None:
     perm = db.scalar(
         select(RolePermission).where(
             RolePermission.role_id == user.role_id,
-            RolePermission.resource == "tasks",
+            RolePermission.resource == resource,
         )
     )
     if perm is None or not perm.can_view:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Missing view permission on tasks.",
+            detail=f"Missing view permission on {resource}.",
         )
+
+
+def _resolve_ticket_id_for_attachment(db: DbSession, attachment: Attachment) -> int:
+    if attachment.entity_type == "ticket":
+        return attachment.entity_id
+    msg = db.get(TicketMessage, attachment.entity_id)
+    if msg is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attachment not found.")
+    return msg.ticket_id
 
 
 def can_delete_task_attachment(attachment: Attachment, project: Project, user: User) -> bool:
@@ -53,12 +68,18 @@ def download_attachment(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attachment not found.")
 
     if attachment.entity_type == "task":
-        _require_tasks_view_permission(db, user)
+        _require_resource_view_permission(db, user, "tasks")
         # Enforces project visibility: non-members of invite_only projects receive 404
         _require_task_with_action(db, attachment.entity_id, user, "view")
         return build_attachment_download_response(attachment)
 
-    # Phase 3 tickets / ticket_message authorization will plug in here
+    if attachment.entity_type in ("ticket", "ticket_message"):
+        _require_resource_view_permission(db, user, "tickets")
+        parent_ticket_id = _resolve_ticket_id_for_attachment(db, attachment)
+        # Enforces strict ticket visibility (leave_absence/access hidden with 404 even to project members)
+        _get_visible_ticket_or_404(db, parent_ticket_id, user)
+        return build_attachment_download_response(attachment)
+
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attachment not found.")
 
 
@@ -110,6 +131,48 @@ def delete_attachment(
             "status": "deleted",
             "attachment_id": attachment_id,
             "task": _serialize_task_detail(loaded, project, user, db=db),
+        }
+
+    if attachment.entity_type in ("ticket", "ticket_message"):
+        parent_ticket_id = _resolve_ticket_id_for_attachment(db, attachment)
+        ticket = _get_visible_ticket_or_404(db, parent_ticket_id, user)
+        if ticket.status == "closed":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Closed tickets cannot be modified unless reopened by a Club Admin.",
+            )
+        if not can_delete_ticket_attachment(attachment, ticket, user):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only the attachment uploader or a Club Admin can delete ticket attachments.",
+            )
+
+        filename = attachment.original_filename
+        delete_attachment_record(db, attachment)
+        db.add(
+            TicketActivity(
+                ticket_id=ticket.id,
+                actor_id=user.id,
+                actor_label=user.full_name,
+                summary=f"removed attachment {filename}",
+            )
+        )
+        log_audit(
+            db,
+            actor=user,
+            actor_label=user.full_name,
+            action_type="tickets",
+            action_name="Ticket Attachment Deleted",
+            target_ref=f"{ticket.ticket_key} · {filename}",
+            summary=f"Deleted attachment {filename} from {ticket.ticket_key}",
+            ip_address=request.client.host if request.client else None,
+        )
+        db.commit()
+        loaded = _load_ticket(db, ticket.id)
+        return {
+            "status": "deleted",
+            "attachment_id": attachment_id,
+            "ticket": _serialize_ticket_detail(db, loaded, user),
         }
 
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attachment not found.")

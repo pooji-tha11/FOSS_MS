@@ -24,6 +24,7 @@ from app.models.phase2 import (
     TaskLabel,
     TaskSubtask,
 )
+from app.models.phase3 import Ticket, TicketActivity, TicketMessage
 
 __all__ = [
     "Attachment",
@@ -42,6 +43,9 @@ __all__ = [
     "TaskComment",
     "TaskLabel",
     "TaskSubtask",
+    "Ticket",
+    "TicketActivity",
+    "TicketMessage",
     "User",
     "UserBackupCode",
     "UserSkill",
