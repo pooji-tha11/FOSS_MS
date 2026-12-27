@@ -3,10 +3,11 @@
 from datetime import date, datetime, timezone
 from typing import Optional
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import Boolean, Date, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+from app.models.types import UTCDateTime
 
 
 def utcnow() -> datetime:
@@ -41,14 +42,14 @@ class Ticket(Base):
     )
     due_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     last_activity_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utcnow, nullable=False
+        UTCDateTime, default=utcnow, nullable=False
     )
-    closed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    closed_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utcnow, nullable=False
+        UTCDateTime, default=utcnow, nullable=False
     )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+        UTCDateTime, default=utcnow, onupdate=utcnow, nullable=False
     )
 
     requester: Mapped[Optional["User"]] = relationship("User", foreign_keys=[requester_id])
@@ -81,7 +82,7 @@ class TicketMessage(Base):
     )
     body_md: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utcnow, nullable=False
+        UTCDateTime, default=utcnow, nullable=False
     )
 
     ticket: Mapped["Ticket"] = relationship(back_populates="messages")
@@ -103,7 +104,7 @@ class TicketActivity(Base):
     actor_label: Mapped[str] = mapped_column(String(150), nullable=False)
     summary: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utcnow, nullable=False
+        UTCDateTime, default=utcnow, nullable=False
     )
 
     ticket: Mapped["Ticket"] = relationship(back_populates="activities")
@@ -127,7 +128,7 @@ class Notification(Base):
     )
     is_read: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utcnow, nullable=False
+        UTCDateTime, default=utcnow, nullable=False
     )
 
     user: Mapped["User"] = relationship("User", foreign_keys=[user_id])

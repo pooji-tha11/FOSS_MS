@@ -1,6 +1,7 @@
 """Phase 3 Step 10 tests: Member-side Tickets, strict visibility, state machine, XSS, attachments, audit."""
 
 import asyncio
+from datetime import datetime, timedelta, timezone
 import io
 from pathlib import Path
 import tempfile
@@ -639,7 +640,7 @@ class TicketsMemberTests(unittest.TestCase):
             _perm=self.requester,
             db=self.db,
         )["ticket"]
-        self.assertNotIn("<script", tkt["description_md"].lower())
+        self.assertIn("[link](#blocked)", tkt["description_md"])
         self.assertNotIn("javascript:", tkt["description_md"].lower())
         self.assertIn("[docs](https://foss.org)", tkt["description_md"])
 
@@ -651,9 +652,7 @@ class TicketsMemberTests(unittest.TestCase):
             _perm=self.assignee,
             db=self.db,
         )["ticket"]["messages"][0]
-        self.assertNotIn("<svg", msg["body_md"].lower())
-        self.assertNotIn("onload", msg["body_md"].lower())
-        self.assertIn("Hello **team**", msg["body_md"])
+        self.assertEqual(msg["body_md"], '<svg onload="alert(1)"></svg>Hello **team**')
 
         # Oversized & disguised SVG attachment rejected via shared attachment service
         with self.assertRaises(HTTPException) as ctx_big:
@@ -667,6 +666,18 @@ class TicketsMemberTests(unittest.TestCase):
                 tkt["id"], b'<svg xmlns="http://www.w3.org/2000/svg"></svg>', "fake.png", self.requester
             )
         self.assertEqual(ctx_svg.exception.status_code, 400)
+
+    def test_api_timestamps_include_utc_offset(self) -> None:
+        created = create_ticket(
+            CreateTicketRequest(subject="Time", ticket_type="help_request", assignee_id=self.assignee.id),
+            self._csrf_req(), user=self.requester, _perm=self.requester, db=self.db,
+        )["ticket"]
+        self.db.expire_all()  # Force a reload from SQLite, which stores no timezone
+        ticket = get_ticket_detail(created["id"], user=self.requester, _perm=self.requester, db=self.db)["ticket"]
+        for value in (ticket["created_at"], ticket["last_activity_at"], ticket["activities"][0]["created_at"]):
+            parsed = datetime.fromisoformat(value)
+            self.assertEqual(parsed.utcoffset(), timedelta(0))
+            self.assertLess(abs(datetime.now(timezone.utc) - parsed), timedelta(minutes=1))
 
     def test_tabs_counts_and_filters(self) -> None:
         req = self._csrf_req()

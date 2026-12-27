@@ -531,9 +531,9 @@ class TasksBoardTests(unittest.TestCase):
         )
         task_id = created["task"]["id"]
         stored_desc = created["task"]["description_md"]
-        self.assertNotIn("<script", stored_desc.lower())
-        self.assertNotIn("alert(", stored_desc.lower())
-        self.assertNotIn("onerror", stored_desc.lower())
+        # Clients render text escaped, so HTML is kept as typed; only unsafe links are blocked
+        self.assertIn('<script>alert("xss")</script>', stored_desc)
+        self.assertIn("[evil](#blocked)", stored_desc)
         self.assertNotIn("javascript:", stored_desc.lower())
         self.assertIn("[docs](https://foss.org/guide)", stored_desc)
         self.assertIn("**keep bold**", stored_desc)
@@ -548,12 +548,28 @@ class TasksBoardTests(unittest.TestCase):
             db=self.db,
         )
         comment_body = commented["task"]["comments"][0]["body_md"]
-        self.assertNotIn("<iframe", comment_body.lower())
-        self.assertNotIn("<svg", comment_body.lower())
-        self.assertNotIn("onload", comment_body.lower())
-        self.assertIn("Hello", comment_body)
+        self.assertEqual(
+            comment_body, '<iframe src="https://evil.test"></iframe>Hello <svg onload=alert(1)>world'
+        )
 
-        self.assertNotIn("javascript:", sanitize_markdown("[x](  JaVaScRiPt:alert(1) )").lower())
+        for url in (
+            "  JaVaScRiPt:alert(1) ",
+            "java\nscript:alert(1)",
+            "javascript%3Aalert(1)",
+            "&#106;avascript:alert(1)",
+            "vbscript:x",
+            "data:text/html,x",
+        ):
+            self.assertTrue(sanitize_markdown(f"[x]({url})").startswith("[x](#blocked)"), url)
+
+    def test_code_and_symbols_are_stored_unchanged(self) -> None:
+        for text in (
+            "use Vec<String> when a < b and c > d; data: json",
+            "<form> vs <div>, and List<Map<String, Integer>>",
+            "handlers[name](event) and [guide](docs/setup.md)",
+            "Explain what javascript: URLs do",
+        ):
+            self.assertEqual(sanitize_markdown(text), text)
 
     def test_task_activity_history_recorded(self) -> None:
         req = self._csrf_req()

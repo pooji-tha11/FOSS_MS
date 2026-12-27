@@ -395,7 +395,10 @@ class SearchDashboardsHelpTests(unittest.TestCase):
             user=self.member2,
             db=self.db,
         )
-        # Task title was sanitized on creation (script removed), so also test query with HTML metacharacters
+        self.assertEqual(len(xss_res["items"]), 1)
+        self.assertNotIn("<script>", xss_res["items"][0]["highlighted_title"].lower())
+        self.assertNotIn("<img", xss_res["items"][0]["highlighted_snippet"].lower())
+        # Also test query with HTML metacharacters
         create_task(
             self.open_proj.id,
             CreateTaskRequest(
@@ -645,7 +648,7 @@ class SearchDashboardsHelpTests(unittest.TestCase):
             self.assertNotIn("forgot password", combined)
             self.assertNotIn("reset my password", combined)
 
-        # Submit sanitized message (strips <script> & javascript: URI)
+        # Submit sanitized message (blocks javascript: links, keeps the rest as typed)
         first = submit_contact_admins(
             ContactAdminsRequest(
                 subject="Portal <script>alert(1)</script> Inquiry",
@@ -655,9 +658,8 @@ class SearchDashboardsHelpTests(unittest.TestCase):
             self.member1,
             self.db,
         )
-        self.assertNotIn("<script>", first["submission"]["subject"])
+        self.assertEqual(first["submission"]["subject"], "Portal <script>alert(1)</script> Inquiry")
         self.assertNotIn("javascript:", first["submission"]["message"])
-        self.assertNotIn("<img", first["submission"]["message"])
         self.assertEqual(first["notified_admin_count"], 1)
 
         # Admin received in-app notification & AuditLog written
@@ -666,7 +668,6 @@ class SearchDashboardsHelpTests(unittest.TestCase):
         ).all()
         self.assertEqual(len(admin_notifs), 1)
         self.assertIn("Help inquiry from Member One", admin_notifs[0].title)
-        self.assertNotIn("<script>", admin_notifs[0].title)
 
         audit_row = self.db.scalar(
             select(AuditLog).where(AuditLog.action_type == "help_contact")

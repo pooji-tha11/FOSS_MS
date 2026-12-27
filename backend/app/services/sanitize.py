@@ -1,42 +1,32 @@
-"""Markdown and HTML sanitization helpers to prevent XSS in task descriptions and comments."""
+"""Neutralize dangerous markdown links in user text without altering anything else.
+
+Text is stored exactly as typed, so code such as `Vec<String>` or `a < b` survives. This is
+safe only because clients render it as text: the frontend builds React nodes and links only
+http(s) URLs. Never insert stored text into a page as raw HTML without escaping it first.
+"""
 
 import html
 import re
 from urllib.parse import unquote
 
-_DANGEROUS_BLOCK_RE = re.compile(
-    r"<\s*(script|style|iframe|object|embed|svg|math|form)\b[^>]*>.*?<\s*/\s*\1\s*>",
-    re.IGNORECASE | re.DOTALL,
-)
-_TAG_RE = re.compile(r"<[^>]+>")
 _MD_LINK_RE = re.compile(r"\[([^\]]*)\]\(([^)]+)\)")
+_DANGEROUS_SCHEMES = ("javascript:", "vbscript:", "data:")
 
 
-def _is_safe_url(raw_url: str) -> bool:
-    decoded = html.unescape(unquote(raw_url or ""))
+def _is_dangerous_url(raw_url: str) -> bool:
+    decoded = html.unescape(unquote(raw_url))
     compact = re.sub(r"[\s\x00-\x1f]+", "", decoded).lower()
-    if compact.startswith(("https://", "http://")):
-        return True
-    if compact.startswith("/") and not compact.startswith("//"):
-        return True
-    return False
+    return compact.startswith(_DANGEROUS_SCHEMES)
 
 
 def sanitize_markdown(raw_text: str) -> str:
-    """Strip executable HTML/tags and dangerous URL schemes while preserving safe markdown."""
+    """Block markdown links with executable URL schemes and trim surrounding whitespace."""
     if not raw_text:
         return ""
-    cleaned = _DANGEROUS_BLOCK_RE.sub("", raw_text)
-    cleaned = _TAG_RE.sub("", cleaned)
 
     def _replace_link(match: re.Match) -> str:
-        label = match.group(1)
-        url = match.group(2).strip()
-        if _is_safe_url(url):
-            return f"[{label}]({url})"
-        return f"[{label}](#blocked)"
+        if _is_dangerous_url(match.group(2)):
+            return f"[{match.group(1)}](#blocked)"
+        return match.group(0)
 
-    cleaned = _MD_LINK_RE.sub(_replace_link, cleaned)
-    # Strip bare javascript:/vbscript:/data: mentions outside markdown links
-    cleaned = re.sub(r"(?i)\b(javascript|vbscript|data)\s*:", "", cleaned)
-    return cleaned.strip()
+    return _MD_LINK_RE.sub(_replace_link, raw_text).strip()

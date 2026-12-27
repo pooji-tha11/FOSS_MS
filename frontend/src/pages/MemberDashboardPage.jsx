@@ -27,7 +27,7 @@ function formatDueDate(isoDate) {
   if (!isoDate) return "No due date";
   const d = new Date(`${isoDate}T00:00:00Z`);
   if (Number.isNaN(d.getTime())) return isoDate;
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
 function buildBurndownPoints(series, key, maxVal) {

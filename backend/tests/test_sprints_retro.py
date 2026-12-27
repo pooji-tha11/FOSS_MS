@@ -524,7 +524,7 @@ class SprintsAndRetroTests(unittest.TestCase):
             )
         self.assertEqual(ctx_out_card.exception.status_code, 403)
 
-        # Any project member (Contributor+) can add cards; XSS is sanitized
+        # Any project member (Contributor+) can add cards; text is kept as typed
         r1 = add_retro_card(
             sprint_id,
             CreateRetroCardRequest(
@@ -536,8 +536,7 @@ class SprintsAndRetroTests(unittest.TestCase):
             db=self.db,
         )
         c1_id = r1["cards"][0]["id"]
-        self.assertNotIn("<script", r1["cards"][0]["content"].lower())
-        self.assertNotIn("onerror", r1["cards"][0]["content"].lower())
+        self.assertIn("<script>alert(1)</script>", r1["cards"][0]["content"])
         self.assertIn("Great CI **checks**", r1["cards"][0]["content"])
 
         c2_id = add_retro_card(
