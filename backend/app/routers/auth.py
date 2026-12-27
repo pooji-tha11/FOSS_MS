@@ -10,14 +10,15 @@ from sqlalchemy.orm import Session as DbSession, joinedload
 from app.config import settings
 from app.database import get_db
 from app.dependencies.auth import (
-    get_current_session_and_user,
     get_current_user,
     require_club_admin,
 )
 from app.models import ClubSettings, Invitation, RolePermission, Session, User
 from app.services.auth import (
+    SESSION_COOKIE_NAME,
     clear_session_cookies,
     create_user_session,
+    hash_token,
     log_audit,
     set_session_cookies,
     utcnow,
@@ -215,14 +216,20 @@ def get_me(
 def logout(
     request: Request,
     response: Response,
-    session_and_user: tuple[Session, User] = Depends(get_current_session_and_user),
     db: DbSession = Depends(get_db),
 ) -> dict[str, str]:
-    """Revoke the current server-side session and clear httpOnly cookies."""
+    """Revoke the current server-side session and clear httpOnly cookies.
+
+    Skips the usual session checks so logging out also works during maintenance
+    or once the session has expired.
+    """
     verify_csrf(request)
-    session_row, _ = session_and_user
-    session_row.revoked_at = utcnow()
-    db.commit()
+    raw_token = request.cookies.get(SESSION_COOKIE_NAME)
+    if raw_token:
+        session_row = db.scalar(select(Session).where(Session.session_token_hash == hash_token(raw_token)))
+        if session_row is not None and session_row.revoked_at is None:
+            session_row.revoked_at = utcnow()
+            db.commit()
     clear_session_cookies(response)
     return {"status": "logged_out"}
 

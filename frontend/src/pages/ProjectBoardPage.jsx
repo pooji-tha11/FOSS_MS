@@ -157,7 +157,8 @@ export default function ProjectBoardPage() {
     setCreateOpen(true);
   };
 
-  const handleMoveTask = async (taskId, targetStatus, targetPosition) => {
+  // `placement` names a neighbouring task, since filters can hide part of the column
+  const handleMoveTask = async (taskId, targetStatus, targetPosition, placement = {}) => {
     if (!capabilities.can_edit) return;
     const moving = tasks.find((t) => t.id === taskId);
     if (!moving) return;
@@ -188,7 +189,7 @@ export default function ProjectBoardPage() {
     try {
       await apiFetch(`/api/v1/tasks/${taskId}/move`, {
         method: "PATCH",
-        body: JSON.stringify({ status: targetStatus, position: targetPosition }),
+        body: JSON.stringify({ status: targetStatus, ...placement }),
       });
       await loadBoard();
     } catch (err) {
@@ -232,7 +233,12 @@ export default function ProjectBoardPage() {
     const rect = e.currentTarget.getBoundingClientRect();
     const dropBelow = e.clientY > rect.top + rect.height / 2;
     const position = dropBelow ? targetIdx + 1 : targetIdx;
-    await handleMoveTask(draggedId, columnKey, position);
+    await handleMoveTask(
+      draggedId,
+      columnKey,
+      position,
+      dropBelow ? { after_task_id: targetTaskId } : { before_task_id: targetTaskId }
+    );
   };
 
   if (notFound) {

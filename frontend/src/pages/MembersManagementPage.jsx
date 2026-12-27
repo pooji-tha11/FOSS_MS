@@ -87,14 +87,16 @@ export default function MembersManagementPage() {
     setNotice("");
     try {
       const nextStatus = member.status === "suspended" ? "active" : "suspended";
-      await apiFetch(`/api/v1/admin/members/${member.id}`, {
+      const data = await apiFetch(`/api/v1/admin/members/${member.id}`, {
         method: "PATCH",
         body: JSON.stringify({ status: nextStatus }),
       });
       setNotice(
         nextStatus === "suspended"
           ? `Suspended ${member.email} and ended active sessions.`
-          : `Reactivated ${member.email}.`
+          : data.member.status === "invited"
+            ? `Lifted the suspension on ${member.email}. They still need to accept their invitation.`
+            : `Reactivated ${member.email}.`
       );
       await loadMembers();
       if (currentUser?.email === member.email) await refreshUser();

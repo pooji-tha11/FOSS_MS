@@ -150,6 +150,7 @@ def submit_contact_admins(
     )
     notified_admin_ids = []
     for admin_user in admins:
+        # Always delivered: a member asking for help is not an announcement admins can mute
         dispatch_notification(
             db,
             recipient=admin_user,
@@ -164,6 +165,7 @@ def submit_contact_admins(
                 f"Subject: {payload.subject}\n"
                 f"Message:\n{payload.message}\n"
             ),
+            ignore_preferences=True,
         )
         if admin_user.id != user.id:
             notified_admin_ids.append(admin_user.id)

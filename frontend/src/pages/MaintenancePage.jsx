@@ -1,10 +1,18 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import BrandMark from "../components/BrandMark.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
+import { getCookie } from "../utils/api.js";
 
 export default function MaintenancePage() {
-  const { maintenance } = useAuth();
+  const { maintenance, logout } = useAuth();
+  const [signedIn, setSignedIn] = useState(() => Boolean(getCookie("foss_csrf")));
   const eta = maintenance?.maintenance_eta_utc || "Shortly (UTC)";
+
+  async function handleLogout() {
+    await logout();
+    setSignedIn(Boolean(getCookie("foss_csrf")));
+  }
 
   return (
     <div className="h-[100dvh] w-full overflow-y-auto overscroll-none bg-near-black">
@@ -42,12 +50,20 @@ export default function MaintenancePage() {
           </span>
         </div>
 
-        <Link
-          to="/login"
-          className="font-label text-label-sm text-foss-green hover:underline pt-2"
-        >
-          Club Admin sign in
-        </Link>
+        <div className="flex items-center gap-6 pt-2">
+          <Link to="/login" className="font-label text-label-sm text-foss-green hover:underline">
+            Club Admin sign in
+          </Link>
+          {signedIn && (
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="font-label text-label-sm text-on-dark-muted hover:underline"
+            >
+              Log out
+            </button>
+          )}
+        </div>
       </div>
       </main>
     </div>

@@ -18,8 +18,8 @@ export function AuthProvider({ children }) {
     maintenance_eta_utc: "",
   });
 
+  // `loading` covers the first load only: raising it later would unmount the open page
   const refreshUser = useCallback(async () => {
-    setLoading(true);
     try {
       const [statusRes, meRes] = await Promise.all([
         fetch("/api/v1/status", { credentials: "include" }).catch(() => null),

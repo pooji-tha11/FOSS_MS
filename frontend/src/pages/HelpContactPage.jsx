@@ -57,7 +57,9 @@ export default function HelpContactPage() {
       setMessage("");
       setCustomSubject("");
       setSuccessMsg(
-        `Your message was sent to the Club Admins (${res.remaining_quota} remaining in this window).`
+        res.notified_admin_count > 0
+          ? `Your message was sent to the Club Admins (${res.remaining_quota} remaining in this window).`
+          : "Your message was saved, but there are no other active Club Admins to notify."
       );
     } catch (err) {
       setError(err.message || "Could not send message to admins.");

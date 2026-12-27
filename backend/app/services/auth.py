@@ -15,6 +15,8 @@ from app.models import AuditLog, Session, User
 SESSION_COOKIE_NAME = "foss_session"
 CSRF_COOKIE_NAME = "foss_csrf"
 SESSION_TTL_HOURS = 24 * 7
+# Cookies outlive the session so the server can say it expired, not just that nobody is signed in
+COOKIE_TTL_HOURS = SESSION_TTL_HOURS + 24 * 30
 
 
 def utcnow() -> datetime:
@@ -59,7 +61,7 @@ def create_user_session(
 def set_session_cookies(response: Response, session_token: str, csrf_token: str) -> None:
     """Attach httpOnly session cookie and readable CSRF double-submit cookie."""
     is_prod = settings.env.strip().lower() != "development"
-    max_age = SESSION_TTL_HOURS * 3600
+    max_age = COOKIE_TTL_HOURS * 3600
     response.set_cookie(
         key=SESSION_COOKIE_NAME,
         value=session_token,

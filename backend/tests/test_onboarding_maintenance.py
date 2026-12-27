@@ -14,7 +14,7 @@ from app.database import Base
 from app.dependencies.auth import get_current_session_and_user
 from app.main import system_status
 from app.models import ClubSettings, Role, RolePermission, User
-from app.routers.auth import DevLoginRequest, dev_login
+from app.routers.auth import DevLoginRequest, dev_login, logout
 from app.routers.club_settings import ClubSettingsUpdateRequest, update_club_settings
 from app.routers.profile import OnboardingRequest, complete_onboarding
 
@@ -176,6 +176,12 @@ class OnboardingAndMaintenanceTests(unittest.TestCase):
         with self.assertRaises(HTTPException) as ctx_sess:
             get_current_session_and_user(self.member_req, self.db)
         self.assertEqual(ctx_sess.exception.status_code, 503)
+
+        # ...but can still log out, which really ends the session
+        logout(self.member_req, Response(), self.db)
+        with self.assertRaises(HTTPException) as ctx_out:
+            get_current_session_and_user(self.member_req, self.db)
+        self.assertEqual(ctx_out.exception.status_code, 401)
 
         # New member dev-login is blocked with 503
         with self.assertRaises(HTTPException) as ctx_login:

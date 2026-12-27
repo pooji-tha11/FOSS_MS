@@ -648,6 +648,12 @@ class SearchDashboardsHelpTests(unittest.TestCase):
             self.assertNotIn("forgot password", combined)
             self.assertNotIn("reset my password", combined)
 
+        # Muting announcements must not hide a member's request for help
+        prefs = self.db.get(NotificationPreference, self.admin.id)
+        prefs.announcement_inapp = False
+        prefs.announcement_email = False
+        self.db.commit()
+
         # Submit sanitized message (blocks javascript: links, keeps the rest as typed)
         first = submit_contact_admins(
             ContactAdminsRequest(

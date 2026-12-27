@@ -514,6 +514,33 @@ class TasksBoardTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             CreateTaskRequest(title="Bad", status="not_a_column")
 
+    def test_move_next_to_a_neighbour_keeps_hidden_tasks_in_order(self) -> None:
+        """Filtered boards place cards relative to a visible task, not by index."""
+        req = self._csrf_req()
+        ids = [
+            create_task(
+                self.open_project.id, CreateTaskRequest(title=t), req, user=self.lead_user, db=self.db
+            )["task"]["id"]
+            for t in ("A", "B", "C", "D")
+        ]
+        a, b, c, d = ids
+
+        def move(task_id: int, **placement) -> list[int]:
+            move_task(task_id, MoveTaskRequest(status="todo", **placement), req, user=self.lead_user, db=self.db)
+            return list(self.db.scalars(select(Task.id).where(Task.status == "todo").order_by(Task.position)))
+
+        self.assertEqual(move(a, after_task_id=c), [b, c, a, d])
+        self.assertEqual(move(d, before_task_id=c), [b, d, c, a])
+        self.assertEqual(move(b), [d, c, a, b])  # No placement: end of column
+        self.assertEqual(move(d, after_task_id=999999), [c, a, b, d])  # Neighbour gone: end of column
+
+    def test_update_rejects_impossible_story_points(self) -> None:
+        for bad in (-5, 101, 99999):
+            with self.assertRaises(ValidationError):
+                UpdateTaskRequest(story_points=bad)
+        self.assertEqual(UpdateTaskRequest(story_points=8).story_points, 8)
+        self.assertIsNone(UpdateTaskRequest(story_points=None).story_points)
+
     def test_markdown_and_comment_xss_sanitization(self) -> None:
         req = self._csrf_req()
         raw_desc = (

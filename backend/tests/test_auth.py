@@ -16,6 +16,7 @@ from app.dependencies.auth import get_current_session_and_user, require_club_adm
 from app.main import validate_startup_security
 from app.models import Role, User
 from app.routers.auth import DevLoginRequest, admin_check, dev_login, logout
+from app.services.auth import SESSION_TTL_HOURS
 
 
 class AuthSecurityTests(unittest.TestCase):
@@ -106,10 +107,10 @@ class AuthSecurityTests(unittest.TestCase):
         session_tok = [c for c in cookies if c.startswith("foss_session=")][0].split(";", 1)[0].split("=", 1)[1]
         csrf_tok = [c for c in cookies if c.startswith("foss_csrf=")][0].split(";", 1)[0].split("=", 1)[1]
 
-        session_and_user = get_current_session_and_user(
-            SimpleNamespace(cookies={"foss_session": session_tok}),
-            self.db,
-        )
+        # Cookies outlive the session, so an expired one is reported as expired
+        for cookie in cookies:
+            max_age = int(cookie.split("Max-Age=")[1].split(";")[0])
+            self.assertGreater(max_age, SESSION_TTL_HOURS * 3600)
 
         # Missing CSRF header -> 403
         bad_req_missing = SimpleNamespace(
@@ -117,7 +118,7 @@ class AuthSecurityTests(unittest.TestCase):
             headers={},
         )
         with self.assertRaises(HTTPException) as ctx_missing:
-            logout(bad_req_missing, Response(), session_and_user, self.db)
+            logout(bad_req_missing, Response(), self.db)
         self.assertEqual(ctx_missing.exception.status_code, 403)
 
         # Wrong CSRF header -> 403
@@ -126,7 +127,7 @@ class AuthSecurityTests(unittest.TestCase):
             headers={"x-csrf-token": "wrong-csrf-token"},
         )
         with self.assertRaises(HTTPException) as ctx_wrong:
-            logout(bad_req_wrong, Response(), session_and_user, self.db)
+            logout(bad_req_wrong, Response(), self.db)
         self.assertEqual(ctx_wrong.exception.status_code, 403)
 
         # Valid CSRF header -> 200 and session revoked
@@ -134,8 +135,11 @@ class AuthSecurityTests(unittest.TestCase):
             cookies={"foss_session": session_tok, "foss_csrf": csrf_tok},
             headers={"x-csrf-token": csrf_tok},
         )
-        result = logout(good_req, Response(), session_and_user, self.db)
+        result = logout(good_req, Response(), self.db)
         self.assertEqual(result["status"], "logged_out")
+        with self.assertRaises(HTTPException) as ctx_after:
+            get_current_session_and_user(SimpleNamespace(cookies={"foss_session": session_tok}), self.db)
+        self.assertEqual(ctx_after.exception.status_code, 401)
 
     def test_role_checks_and_suspended_user(self) -> None:
         """Club Admin passes admin_check; Member gets 403; suspended user cannot log in."""

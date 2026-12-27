@@ -133,15 +133,16 @@ def dispatch_notification(
     target_url: str,
     email_subject: Optional[str] = None,
     email_body: Optional[str] = None,
+    ignore_preferences: bool = False,
 ) -> Optional[Notification]:
-    """Create in-app notification and/or queue email strictly honoring user preferences."""
+    """Create in-app notification and/or queue email, honoring user preferences unless told not to."""
     if recipient is None or recipient.status != "active":
         return None
     if actor is not None and recipient.id == actor.id:
         return None
 
     inapp_attr, email_attr = _PREF_MAP.get(category, ("announcement_inapp", "announcement_email"))
-    prefs = db.get(NotificationPreference, recipient.id)
+    prefs = None if ignore_preferences else db.get(NotificationPreference, recipient.id)
     allow_inapp = bool(getattr(prefs, inapp_attr)) if prefs is not None else True
     allow_email = bool(getattr(prefs, email_attr)) if prefs is not None else True
 

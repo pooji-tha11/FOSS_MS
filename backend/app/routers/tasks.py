@@ -46,6 +46,12 @@ STATUS_LABELS = {
 }
 
 
+def _check_story_points(v: Optional[int]) -> Optional[int]:
+    if v is not None and (v < 0 or v > 100):
+        raise ValueError("Story points must be between 0 and 100.")
+    return v
+
+
 class CreateTaskRequest(BaseModel):
     """Create a task inside a project."""
 
@@ -76,9 +82,7 @@ class CreateTaskRequest(BaseModel):
     @field_validator("story_points")
     @classmethod
     def validate_points(cls, v: Optional[int]) -> Optional[int]:
-        if v is not None and (v < 0 or v > 100):
-            raise ValueError("Story points must be between 0 and 100.")
-        return v
+        return _check_story_points(v)
 
 
 class UpdateTaskRequest(BaseModel):
@@ -100,12 +104,24 @@ class UpdateTaskRequest(BaseModel):
             raise ValueError(f"Invalid task status '{v}'. Must be one of: {', '.join(VALID_STATUSES)}")
         return v
 
+    @field_validator("story_points")
+    @classmethod
+    def validate_points(cls, v: Optional[int]) -> Optional[int]:
+        return _check_story_points(v)
+
 
 class MoveTaskRequest(BaseModel):
-    """Drag-and-drop task move payload."""
+    """Drag-and-drop task move payload.
+
+    Filtered boards only see some tasks, so they place a card next to a neighbour
+    (`before_task_id` or `after_task_id`) instead of by index. With no placement,
+    or if the neighbour has left the column, the task goes to the end.
+    """
 
     status: str
-    position: int = 0
+    position: Optional[int] = None
+    before_task_id: Optional[int] = None
+    after_task_id: Optional[int] = None
 
     @field_validator("status")
     @classmethod
@@ -116,8 +132,8 @@ class MoveTaskRequest(BaseModel):
 
     @field_validator("position")
     @classmethod
-    def validate_position(cls, v: int) -> int:
-        return max(0, v)
+    def validate_position(cls, v: Optional[int]) -> Optional[int]:
+        return None if v is None else max(0, v)
 
 
 class CreateSubtaskRequest(BaseModel):
@@ -771,7 +787,14 @@ def move_task(
         .order_by(Task.position.asc(), Task.id.asc())
     ).all()
 
-    insert_at = min(payload.position, len(target_siblings))
+    index_by_id = {t.id: idx for idx, t in enumerate(target_siblings)}
+    insert_at = len(target_siblings)
+    if payload.before_task_id is not None:
+        insert_at = index_by_id.get(payload.before_task_id, insert_at)
+    elif payload.after_task_id is not None:
+        insert_at = index_by_id.get(payload.after_task_id, insert_at - 1) + 1
+    elif payload.position is not None:
+        insert_at = min(payload.position, insert_at)
     reordered = list(target_siblings)
     task.status = new_status
     if old_status != new_status:

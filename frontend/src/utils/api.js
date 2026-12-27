@@ -31,7 +31,8 @@ export async function apiFetch(url, options = {}) {
           ? data.detail.map((d) => d.msg).join(", ")
           : "Request failed.";
 
-    if (res.status === 401 && /expired|revoked/i.test(detail)) {
+    // Only signed-in pages use apiFetch, so any 401 means the session has ended
+    if (res.status === 401) {
       window.dispatchEvent(new CustomEvent("foss:session-expired"));
     } else if (res.status === 503) {
       window.dispatchEvent(new CustomEvent("foss:maintenance"));

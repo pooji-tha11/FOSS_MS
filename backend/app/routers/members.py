@@ -18,6 +18,8 @@ from app.services.email import queue_invitation_email
 
 router = APIRouter(prefix="/api/v1/admin/members", tags=["admin-members"])
 
+INVITE_TTL_DAYS = 7
+
 
 class InviteMembersRequest(BaseModel):
     """Invite one or more members by email."""
@@ -128,6 +130,34 @@ def _revoke_user_sessions(db: DbSession, user_id: int) -> None:
     )
 
 
+def _reactivate_member(db: DbSession, user: User) -> str:
+    """Lift a suspension and return the audit summary.
+
+    Someone suspended before accepting their invitation goes back to "invited", with
+    the invitation reopened, so reactivating never skips the acceptance step.
+    """
+    invites = db.scalars(
+        select(Invitation).where(Invitation.email == user.email).order_by(Invitation.id.desc())
+    ).all()
+    never_joined = user.last_active_at is None and all(inv.accepted_at is None for inv in invites)
+    if not invites or not never_joined:
+        user.status = "active"
+        return f"Reactivated member {user.email}"
+
+    user.status = "invited"
+    invites[0].status = "pending"
+    invites[0].expires_at = utcnow() + timedelta(days=INVITE_TTL_DAYS)
+    return f"Lifted suspension and reopened the invitation for {user.email}"
+
+
+def _revoke_pending_invitations(db: DbSession, email: str) -> None:
+    db.execute(
+        update(Invitation)
+        .where(Invitation.email == email, Invitation.status == "pending")
+        .values(status="revoked")
+    )
+
+
 @router.get("")
 def list_members(
     q: Optional[str] = None,
@@ -194,7 +224,7 @@ def invite_members(
         )
 
     now = utcnow()
-    expires_at = now + timedelta(days=7)
+    expires_at = now + timedelta(days=INVITE_TTL_DAYS)
     ip_address = request.client.host if request.client else None
     invited_items: list[dict] = []
 
@@ -218,11 +248,7 @@ def invite_members(
         else:
             user.role_id = target_role.id
             user.role = target_role
-            db.execute(
-                update(Invitation)
-                .where(Invitation.email == email, Invitation.status == "pending")
-                .values(status="revoked")
-            )
+            _revoke_pending_invitations(db, email)
 
         raw_token = secrets.token_urlsafe(32)
         valid_project_ids: list[int] = []
@@ -330,14 +356,10 @@ def edit_member(
         )
 
     if payload.status and payload.status != old_status:
-        user.status = payload.status
         if payload.status == "suspended":
+            user.status = "suspended"
             _revoke_user_sessions(db, user.id)
-            db.execute(
-                update(Invitation)
-                .where(Invitation.email == user.email, Invitation.status == "pending")
-                .values(status="revoked")
-            )
+            _revoke_pending_invitations(db, user.email)
             log_audit(
                 db,
                 actor=admin,
@@ -349,6 +371,7 @@ def edit_member(
                 ip_address=ip_address,
             )
         elif payload.status == "active":
+            summary = _reactivate_member(db, user)
             log_audit(
                 db,
                 actor=admin,
@@ -356,7 +379,7 @@ def edit_member(
                 action_type="role_access",
                 action_name="Member Reactivated",
                 target_ref=f"{user.public_id} · {user.email}",
-                summary=f"Reactivated member {user.email}",
+                summary=summary,
                 ip_address=ip_address,
             )
 
@@ -513,6 +536,7 @@ def bulk_member_action(
             if u.status != "suspended":
                 u.status = "suspended"
                 _revoke_user_sessions(db, u.id)
+                _revoke_pending_invitations(db, u.email)
                 log_audit(
                     db,
                     actor=admin,
@@ -525,7 +549,7 @@ def bulk_member_action(
                 )
         elif payload.action == "activate":
             if u.status == "suspended":
-                u.status = "active"
+                summary = _reactivate_member(db, u)
                 log_audit(
                     db,
                     actor=admin,
@@ -533,7 +557,7 @@ def bulk_member_action(
                     action_type="role_access",
                     action_name="Member Reactivated",
                     target_ref=f"{u.public_id} · {u.email}",
-                    summary=f"Bulk reactivated member {u.email}",
+                    summary=summary,
                     ip_address=ip_address,
                 )
         updated.append(_serialize_member(db, u))

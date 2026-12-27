@@ -198,6 +198,37 @@ class MembersManagementTests(unittest.TestCase):
         self.assertIn("Invite Sent", audit_names)
         self.assertIn("Invited Member Activated", audit_names)
 
+    def test_reactivating_never_joined_member_restores_invitation(self) -> None:
+        """Suspending then reactivating an invited person must not skip accepting the invitation."""
+        admin = {"admin": self.admin_user, "_perm": self.admin_user, "db": self.db}
+        email = "newbie@test.local"
+        user_id = invite_members(InviteMembersRequest(emails=[email]), self.admin_req, **admin)["invited"][0]["id"]
+        inv = self.db.scalar(select(Invitation).where(Invitation.email == email))
+
+        def single(new_status: str) -> str:
+            return edit_member(user_id, EditMemberRequest(status=new_status), self.admin_req, **admin)["member"]["status"]
+
+        def bulk(action: str) -> str:
+            return bulk_member_action(
+                BulkMemberActionRequest(user_ids=[user_id], action=action), self.admin_req, **admin
+            )["items"][0]["status"]
+
+        for suspend, reactivate in (
+            (lambda: single("suspended"), lambda: single("active")),
+            (lambda: bulk("suspend"), lambda: bulk("activate")),
+        ):
+            self.assertEqual(suspend(), "suspended")
+            self.db.refresh(inv)
+            self.assertEqual(inv.status, "revoked")
+            self.assertEqual(reactivate(), "invited")
+            self.db.refresh(inv)
+            self.assertEqual(inv.status, "pending")
+
+        # Once they have joined, reactivating makes them active again
+        self._login_req(email)
+        self.assertEqual(bulk("suspend"), "suspended")
+        self.assertEqual(bulk("activate"), "active")
+
     def test_suspend_reactivate_and_remove_revoke_sessions(self) -> None:
         """Suspending or removing immediately revokes all user sessions and logs to audit_logs."""
         # Suspend member -> session fails immediately
