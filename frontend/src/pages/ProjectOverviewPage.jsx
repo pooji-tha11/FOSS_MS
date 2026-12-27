@@ -181,7 +181,7 @@ export default function ProjectOverviewPage() {
 
           {tab === "overview" && (
             <>
-              <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              <section className="grid grid-cols-1 sm:grid-cols-3 gap-5">
                 <StatCard label="Members" value={String(project.members_count)} icon="group" />
                 <StatCard
                   label="Sprint Length"
@@ -193,7 +193,6 @@ export default function ProjectOverviewPage() {
                   value={project.visibility === "invite_only" ? "Invite only" : "Club-wide"}
                   icon="visibility"
                 />
-                <StatCard label="Board Columns" value={String(project.board_columns.length)} icon="view_kanban" />
               </section>
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -220,19 +219,6 @@ export default function ProjectOverviewPage() {
                     </div>
                   </section>
 
-                  <section className="bg-surface border border-border-subtle rounded p-6 flex flex-col gap-3">
-                    <h2 className="font-headline text-headline-md text-on-surface">Workflow Columns</h2>
-                    <div className="flex flex-wrap gap-2">
-                      {(project.board_columns || []).map((col) => (
-                        <span
-                          key={col}
-                          className="px-3 py-1 rounded-sm bg-page-bg border border-border-subtle font-label text-label-sm text-on-surface"
-                        >
-                          {col}
-                        </span>
-                      ))}
-                    </div>
-                  </section>
                 </div>
 
                 <section className="lg:col-span-4 bg-surface border border-border-subtle rounded p-6 flex flex-col gap-4">

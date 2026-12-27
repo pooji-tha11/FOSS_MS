@@ -225,7 +225,7 @@ class ClubSettings(Base):
     )
     github_org_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     default_sprint_weeks: Mapped[int] = mapped_column(Integer, default=2, nullable=False)
-    ticket_auto_close_days: Mapped[Optional[int]] = mapped_column(Integer, default=14, nullable=True)
+    ticket_auto_close_days: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)  # Null: never
     public_project_directory: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     overdue_ticket_alerts: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     maintenance_mode: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

@@ -29,6 +29,7 @@ from app.routers.team import router as team_router
 from app.routers.tickets import admin_router as admin_tickets_router
 from app.routers.tickets import router as tickets_router
 from app.services.email import finish_pending_emails
+from app.services.ticket_upkeep import start_ticket_upkeep, stop_ticket_upkeep
 
 
 def validate_startup_security() -> None:
@@ -43,13 +44,15 @@ def validate_startup_security() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Validate configuration on startup and finish sending emails on shutdown."""
+    """Validate configuration, run background ticket upkeep, and finish sending emails on shutdown."""
     validate_startup_security()
     if settings.env.strip().lower() != "development" and not settings.smtp_host:
         logging.getLogger("app.email").warning(
             "SMTP_HOST is not set: invitation and notification emails will not be sent."
         )
+    start_ticket_upkeep()
     yield
+    stop_ticket_upkeep()
     finish_pending_emails()
 
 

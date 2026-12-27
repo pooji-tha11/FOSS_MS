@@ -279,6 +279,45 @@ def notify_ticket_assigned(
     )
 
 
+def _notify_ticket_event(
+    db: DbSession, *, ticket: Ticket, recipient: Optional[User], event: str, email_label: str
+) -> Optional[Notification]:
+    """Tell one person about a system ticket event, hiding private ticket content."""
+    if recipient is None or not user_can_access_ticket(db, ticket, recipient):
+        return None
+    if ticket.ticket_type in RESTRICTED_TICKET_TYPES:
+        title = f"Private ticket {ticket.ticket_key} {event}"
+    else:
+        title = f"{ticket.ticket_key} {event}: {ticket.subject}"
+    return dispatch_notification(
+        db,
+        recipient=recipient,
+        actor=None,
+        category="ticket_reply",
+        title=title,
+        target_url=f"/tickets/{ticket.id}",
+        email_subject=f"[{ticket.ticket_key}] {email_label}",
+    )
+
+
+def notify_ticket_overdue(db: DbSession, *, ticket: Ticket) -> Optional[Notification]:
+    """Remind the assignee that their ticket is past its due date."""
+    return _notify_ticket_event(
+        db, ticket=ticket, recipient=ticket.assignee, event="is overdue", email_label="Overdue"
+    )
+
+
+def notify_ticket_auto_closed(db: DbSession, *, ticket: Ticket, days: int) -> Optional[Notification]:
+    """Tell the requester their ticket was closed for inactivity."""
+    return _notify_ticket_event(
+        db,
+        ticket=ticket,
+        recipient=ticket.requester,
+        event=f"was closed after {days} days without activity",
+        email_label="Closed",
+    )
+
+
 def notify_ticket_reply(
     db: DbSession, *, ticket: Ticket, actor: User
 ) -> list[Notification]:

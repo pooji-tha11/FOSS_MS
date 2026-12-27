@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import AppShell from "../components/AppShell.jsx";
 import { apiFetch } from "../utils/api.js";
 
-const DEFAULT_COLUMNS = ["Backlog", "To Do", "In Progress", "In Review", "Done"];
 
 export default function CreateEditProjectPage() {
   const { projectId } = useParams();
@@ -26,7 +25,6 @@ export default function CreateEditProjectPage() {
   const [members, setMembers] = useState([]);
   const [addMemberId, setAddMemberId] = useState("");
   const [addMemberRole, setAddMemberRole] = useState("contributor");
-  const [columns, setColumns] = useState(DEFAULT_COLUMNS);
   const [sprintWeeks, setSprintWeeks] = useState(2);
 
   useEffect(() => {
@@ -57,7 +55,6 @@ export default function CreateEditProjectPage() {
               project_role: m.project_role,
             }))
           );
-          setColumns(p.board_columns?.length ? p.board_columns : DEFAULT_COLUMNS);
           setSprintWeeks(p.default_sprint_weeks || 2);
         } else if (users.length > 0) {
           setLeadId(String(users[0].id));
@@ -82,10 +79,6 @@ export default function CreateEditProjectPage() {
       { user_id: u.id, full_name: u.full_name, email: u.email, project_role: addMemberRole },
     ]);
     setAddMemberId("");
-  }
-
-  function handleColumnChange(idx, val) {
-    setColumns((prev) => prev.map((c, i) => (i === idx ? val : c)));
   }
 
   async function handleSubmit(statusChoice) {
@@ -116,7 +109,6 @@ export default function CreateEditProjectPage() {
             license_spdx: licenseSpdx || null,
             tech_stack: techStack,
             visibility,
-            board_columns: columns,
             default_sprint_weeks: sprintWeeks,
             lead_id: leadUid || null,
             members: finalMembers.map((m) => ({
@@ -136,7 +128,6 @@ export default function CreateEditProjectPage() {
             license_spdx: licenseSpdx || null,
             tech_stack: techStack,
             visibility,
-            board_columns: columns,
             default_sprint_weeks: sprintWeeks,
             status: statusChoice,
             lead_id: Number(leadId),
@@ -422,22 +413,6 @@ export default function CreateEditProjectPage() {
             <h2 className="font-headline text-headline-md text-on-surface border-b border-border-subtle pb-3">
               3. Workflow
             </h2>
-            <div className="flex flex-col gap-2">
-              <span className="font-label text-label-lg text-on-surface">Board columns</span>
-              <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
-                {columns.map((col, idx) => (
-                  <input
-                    key={idx}
-                    type="text"
-                    aria-label={`Column ${idx + 1}`}
-                    value={col}
-                    onChange={(e) => handleColumnChange(idx, e.target.value)}
-                    className="px-2.5 py-1.5 rounded-sm bg-surface border border-border-subtle text-body-sm focus:outline-none focus:border-foss-green"
-                  />
-                ))}
-              </div>
-            </div>
-
             <div className="flex flex-col gap-1.5 max-w-xs">
               <label htmlFor="proj-sprint-len" className="font-label text-label-lg text-on-surface">
                 Default sprint length

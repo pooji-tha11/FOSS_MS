@@ -11,7 +11,6 @@ const SUB_NAVS = [
   { id: "members", label: "Members" },
   { id: "workflow", label: "Workflow" },
   { id: "labels", label: "Labels" },
-  { id: "notifications", label: "Notifications" },
   { id: "danger", label: "Danger zone" },
 ];
 
@@ -35,11 +34,9 @@ export default function ProjectSettingsPage() {
   const [description, setDescription] = useState("");
   const [repoUrl, setRepoUrl] = useState("");
   const [visibility, setVisibility] = useState("club_wide");
-  const [columns, setColumns] = useState([]);
   const [sprintWeeks, setSprintWeeks] = useState(2);
   const [labels, setLabels] = useState([]);
   const [newLabel, setNewLabel] = useState("");
-  const [notifyChannel, setNotifyChannel] = useState(true);
 
   const [addUserId, setAddUserId] = useState("");
   const [addRole, setAddRole] = useState("contributor");
@@ -50,10 +47,8 @@ export default function ProjectSettingsPage() {
     setDescription(p.description || "");
     setRepoUrl(p.repo_url || "");
     setVisibility(p.visibility || "club_wide");
-    setColumns(p.board_columns || []);
     setSprintWeeks(p.default_sprint_weeks || 2);
     setLabels((p.labels || []).map((l) => l.name));
-    setNotifyChannel(Boolean(p.notify_sprint_channel));
   }, []);
 
   const loadProject = useCallback(async () => {
@@ -410,19 +405,6 @@ export default function ProjectSettingsPage() {
               {section === "workflow" && (
                 <section className="bg-surface border border-border-subtle rounded p-6 flex flex-col gap-4">
                   <h2 className="font-headline text-headline-md text-on-surface">Workflow</h2>
-                  <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
-                    {columns.map((col, idx) => (
-                      <input
-                        key={idx}
-                        type="text"
-                        value={col}
-                        onChange={(e) =>
-                          setColumns((prev) => prev.map((c, i) => (i === idx ? e.target.value : c)))
-                        }
-                        className="px-2.5 py-1.5 rounded-sm border border-border-subtle text-body-sm"
-                      />
-                    ))}
-                  </div>
                   <div className="flex flex-col gap-1.5 max-w-xs">
                     <label htmlFor="ps-sprint" className="font-label text-label-lg text-on-surface">
                       Default sprint length
@@ -443,9 +425,7 @@ export default function ProjectSettingsPage() {
                     <button
                       type="button"
                       disabled={saving}
-                      onClick={() =>
-                        saveSettings({ board_columns: columns, default_sprint_weeks: sprintWeeks })
-                      }
+                      onClick={() => saveSettings({ default_sprint_weeks: sprintWeeks })}
                       className="px-4 py-2 rounded-sm bg-foss-green text-on-dark font-label text-label-lg hover:bg-foss-green-hover"
                     >
                       Save workflow
@@ -502,35 +482,6 @@ export default function ProjectSettingsPage() {
                       className="px-4 py-2 rounded-sm bg-foss-green text-on-dark font-label text-label-lg hover:bg-foss-green-hover"
                     >
                       Save labels
-                    </button>
-                  </div>
-                </section>
-              )}
-
-              {section === "notifications" && (
-                <section className="bg-surface border border-border-subtle rounded p-6 flex flex-col gap-4">
-                  <h2 className="font-headline text-headline-md text-on-surface">
-                    Project notifications
-                  </h2>
-                  <label className="flex items-center gap-3 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={notifyChannel}
-                      onChange={(e) => setNotifyChannel(e.target.checked)}
-                      className="rounded-sm border-border-subtle text-foss-green focus:ring-foss-green"
-                    />
-                    <span className="font-body text-body-md text-on-surface">
-                      Notify project members when a sprint starts or closes
-                    </span>
-                  </label>
-                  <div className="flex justify-end">
-                    <button
-                      type="button"
-                      disabled={saving}
-                      onClick={() => saveSettings({ notify_sprint_channel: notifyChannel })}
-                      className="px-4 py-2 rounded-sm bg-foss-green text-on-dark font-label text-label-lg hover:bg-foss-green-hover"
-                    >
-                      Save preferences
                     </button>
                   </div>
                 </section>

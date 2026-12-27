@@ -14,7 +14,7 @@ export default function ClubSettingsPage() {
     github_org_url: "",
     default_sprint_weeks: 2,
     ticket_auto_close_days: 14,
-    public_project_directory: true,
+    public_project_directory: true, // No control yet: kept so saving does not change it
     overdue_ticket_alerts: true,
     maintenance_mode: false,
     maintenance_eta_utc: "",
@@ -244,6 +244,9 @@ export default function ClubSettingsPage() {
                   <option value="14">14 days</option>
                   <option value="never">Never</option>
                 </select>
+                <span className="font-body text-body-sm text-muted-text">
+                  Closes tickets with no activity for this long, including existing ones. Leave and access tickets stay open.
+                </span>
               </div>
 
               <div className="flex flex-col gap-1.5">
@@ -264,25 +267,6 @@ export default function ClubSettingsPage() {
               <label className="flex items-start gap-3 cursor-pointer">
                 <input
                   type="checkbox"
-                  checked={form.public_project_directory}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, public_project_directory: e.target.checked }))
-                  }
-                  className="mt-1 h-4 w-4 rounded-sm border-border-subtle text-foss-green focus:ring-foss-green"
-                />
-                <div>
-                  <span className="font-label text-label-lg text-on-surface block">
-                    Public Project Directory
-                  </span>
-                  <span className="font-body text-body-sm text-muted-text">
-                    Allow visitors on the landing page to view active open-source repositories.
-                  </span>
-                </div>
-              </label>
-
-              <label className="flex items-start gap-3 cursor-pointer">
-                <input
-                  type="checkbox"
                   checked={form.overdue_ticket_alerts}
                   onChange={(e) =>
                     setForm((f) => ({ ...f, overdue_ticket_alerts: e.target.checked }))
@@ -294,7 +278,7 @@ export default function ClubSettingsPage() {
                     Overdue Ticket Alerts
                   </span>
                   <span className="font-body text-body-sm text-muted-text">
-                    Send a daily digest to Club Admins when tickets exceed SLA.
+                    Remind the person assigned to a ticket, once, when it passes its due date.
                   </span>
                 </div>
               </label>

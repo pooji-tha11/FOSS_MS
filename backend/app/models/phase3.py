@@ -41,6 +41,7 @@ class Ticket(Base):
         ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True, index=True
     )
     due_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    overdue_alert_sent_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime, nullable=True)
     last_activity_at: Mapped[datetime] = mapped_column(
         UTCDateTime, default=utcnow, nullable=False
     )
