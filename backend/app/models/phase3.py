@@ -26,8 +26,9 @@ class Ticket(Base):
     ticket_type: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
     priority: Mapped[str] = mapped_column(String(20), default="medium", nullable=False)
     status: Mapped[str] = mapped_column(String(30), default="open", nullable=False, index=True)
-    requester_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    # Null once the requester is removed from the club; the ticket itself is kept
+    requester_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
     assignee_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
@@ -50,7 +51,7 @@ class Ticket(Base):
         DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
     )
 
-    requester: Mapped["User"] = relationship("User", foreign_keys=[requester_id])
+    requester: Mapped[Optional["User"]] = relationship("User", foreign_keys=[requester_id])
     assignee: Mapped[Optional["User"]] = relationship("User", foreign_keys=[assignee_id])
     project: Mapped[Optional["Project"]] = relationship("Project")
     task: Mapped[Optional["Task"]] = relationship("Task")

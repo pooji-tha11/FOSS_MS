@@ -298,7 +298,7 @@ export default function TicketsListPage() {
                         {ticket.ticket_type_label}
                       </td>
                       <td className="py-3.5 px-4 text-body-sm text-body-text whitespace-nowrap">
-                        {ticket.requester?.full_name || "Unknown"}
+                        {ticket.requester?.full_name || "Former Member"}
                       </td>
                       <td className="py-3.5 px-4 text-body-sm text-body-text whitespace-nowrap">
                         {ticket.assignee?.full_name || "Unassigned"}

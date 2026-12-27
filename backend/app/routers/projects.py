@@ -782,17 +782,27 @@ def update_project_settings(
         project.notify_sprint_channel = payload.notify_sprint_channel
         changes.append(f"notify_sprint_channel={payload.notify_sprint_channel}")
     if payload.labels is not None:
-        cleaned_labels = []
-        seen = set()
+        desired: dict[str, str] = {}
         for raw_lbl in payload.labels:
-            lbl = raw_lbl.strip()
-            if lbl and lbl.lower() not in seen:
-                seen.add(lbl.lower())
-                cleaned_labels.append(lbl[:60])
-        db.execute(delete(ProjectLabel).where(ProjectLabel.project_id == project.id))
-        for lbl in cleaned_labels:
+            lbl = raw_lbl.strip()[:60].strip()
+            if lbl:
+                desired.setdefault(lbl.lower(), lbl)
+
+        # Diff against existing rows: recreating a label would drop it from every task using it
+        labels_changed = False
+        for existing_lbl in list(project.labels):
+            new_name = desired.pop(existing_lbl.name.lower(), None)
+            if new_name is None:
+                db.delete(existing_lbl)
+                labels_changed = True
+            elif new_name != existing_lbl.name:
+                existing_lbl.name = new_name
+                labels_changed = True
+        for lbl in desired.values():
             db.add(ProjectLabel(project_id=project.id, name=lbl, color_token="foss-green"))
-        changes.append("labels")
+            labels_changed = True
+        if labels_changed:
+            changes.append("labels")
 
     if changes:
         action_name = "Project Archived" if payload.status == "archived" else "Project Settings Updated"

@@ -421,7 +421,7 @@ export default function TicketDetailPage() {
                       </span>
                       <div>
                         <p className="font-label text-label-lg text-on-surface">
-                          {ticket.requester?.full_name || "Unknown"}
+                          {ticket.requester?.full_name || "Former Member"}
                         </p>
                         <p className="text-[11px] text-muted-text">
                           Opened {formatTimestamp(ticket.created_at)}
@@ -637,7 +637,7 @@ export default function TicketDetailPage() {
                     <div className="flex justify-between gap-2">
                       <dt className="text-muted-text">From</dt>
                       <dd className="font-medium text-on-surface text-right">
-                        {ticket.requester?.full_name || "Unknown"}
+                        {ticket.requester?.full_name || "Former Member"}
                       </dd>
                     </div>
                     <div className="flex justify-between gap-2">

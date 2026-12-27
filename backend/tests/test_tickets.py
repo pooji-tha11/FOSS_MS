@@ -23,6 +23,7 @@ from app.models import (
     User,
 )
 from app.routers.attachments import delete_attachment, download_attachment
+from app.routers.members import remove_member
 from app.routers.tickets import (
     CreateTicketMessageRequest,
     CreateTicketRequest,
@@ -705,6 +706,44 @@ class TicketsMemberTests(unittest.TestCase):
         self.assertEqual([i["subject"] for i in assigned["items"]], ["Assigned to requester"])
         self.assertEqual([i["subject"] for i in raised["items"]], ["Raised by requester"])
         self.assertEqual([i["subject"] for i in all_vis["items"]], ["Raised by requester"])
+
+    def test_removing_requester_keeps_ticket_and_never_leaks_attachments(self) -> None:
+        req = self._csrf_req()
+        old = create_ticket(
+            CreateTicketRequest(subject="Private leave", ticket_type="leave_absence", assignee_id=self.admin.id),
+            req, user=self.requester, _perm=self.requester, db=self.db,
+        )["ticket"]
+        add_ticket_message(
+            old["id"], CreateTicketMessageRequest(body_md="Details inside"), req,
+            user=self.requester, _perm=self.requester, db=self.db,
+        )
+        asyncio.run(
+            upload_ticket_attachment(
+                old["id"], req,
+                file=UploadFile(file=io.BytesIO(b"private note"), filename="medical.txt"),
+                message_id=None, user=self.requester, _perm=self.requester, db=self.db,
+            )
+        )
+
+        remove_member(self.requester.id, req, admin=self.admin, _perm=self.admin, db=self.db)
+        self.db.expire_all()
+
+        kept = get_ticket_detail(old["id"], user=self.admin, _perm=self.admin, db=self.db)["ticket"]
+        self.assertIsNone(kept["requester_id"])
+        self.assertIsNone(kept["requester"])
+        self.assertEqual([m["author_name"] for m in kept["messages"]], ["Former Member"])
+        self.assertEqual([a["original_filename"] for a in kept["attachments"]], ["medical.txt"])
+
+        # The next ticket must not inherit the removed member's id or files
+        new = create_ticket(
+            CreateTicketRequest(subject="Unrelated", ticket_type="help_request", assignee_id=self.admin.id),
+            req, user=self.assignee, _perm=self.assignee, db=self.db,
+        )["ticket"]
+        self.assertNotEqual(new["id"], old["id"])
+        self.assertEqual(new["attachments"], [])
+        with self.assertRaises(HTTPException) as ctx:
+            download_attachment(kept["attachments"][0]["id"], user=self.assignee, db=self.db)
+        self.assertEqual(ctx.exception.status_code, 404)
 
 
 if __name__ == "__main__":

@@ -43,6 +43,7 @@ from app.routers.projects import (
     update_project_member_role,
     update_project_settings,
 )
+from app.routers.tasks import CreateTaskRequest, create_task, get_task_detail
 
 
 class ProjectsTests(unittest.TestCase):
@@ -410,6 +411,38 @@ class ProjectsTests(unittest.TestCase):
         )
         outsider_mine = list_my_projects(scope="mine", user=self.outsider_user, _perm=self.outsider_user, db=self.db)["items"]
         self.assertEqual([x["key"] for x in outsider_mine], ["WEB"])
+
+    def test_saving_labels_preserves_task_labels_and_colors(self) -> None:
+        proj = admin_create_project(
+            CreateProjectRequest(key="LBL", name="Labels", lead_id=self.lead_user.id),
+            self.admin_req, admin=self.admin_user, _perm=self.admin_user, db=self.db,
+        )["project"]
+        ids = {l["name"]: l["id"] for l in proj["labels"]}
+        task = create_task(
+            proj["id"], CreateTaskRequest(title="T", label_ids=[ids["Docs"], ids["Infra"]]),
+            self.lead_req, user=self.lead_user, db=self.db,
+        )["task"]
+
+        def save(labels: list[str]) -> tuple[dict, set[str]]:
+            updated = update_project_settings(
+                proj["id"], ProjectSettingsUpdateRequest(labels=labels), self.lead_req, user=self.lead_user, db=self.db
+            )["project"]
+            self.db.expire_all()
+            detail = get_task_detail(task["id"], user=self.lead_user, _perm=self.lead_user, db=self.db)["task"]
+            return {l["name"]: l for l in updated["labels"]}, {l["name"] for l in detail["labels"]}
+
+        # Adding a label leaves existing ids, colors, and task assignments alone
+        labels, on_task = save([*ids, "New"])
+        self.assertEqual({n: labels[n]["id"] for n in ids}, ids)
+        self.assertEqual(labels["Docs"]["color_token"], "status-amber")
+        self.assertIn("New", labels)
+        self.assertEqual(on_task, {"Docs", "Infra"})
+
+        # A case-only rename keeps the label; dropping one removes only that label
+        labels, on_task = save(["docs", "New"])
+        self.assertEqual(labels["docs"]["id"], ids["Docs"])
+        self.assertEqual(set(labels), {"docs", "New"})
+        self.assertEqual(on_task, {"docs"})
 
 
 if __name__ == "__main__":
