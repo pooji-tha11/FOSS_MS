@@ -49,6 +49,7 @@ from app.routers.tasks import (
     move_task,
     update_task,
 )
+from app.routers.dashboards import get_member_dashboard
 
 
 class SprintsAndRetroTests(unittest.TestCase):
@@ -205,6 +206,50 @@ class SprintsAndRetroTests(unittest.TestCase):
             cookies={"foss_csrf": "csrf-ok"},
             client=SimpleNamespace(host="127.0.0.1"),
         )
+
+    def test_switching_view_off_blocks_tasks_and_sprints_even_for_project_leads(self) -> None:
+        req = self._csrf_req()
+        lead = {"user": self.lead, "db": self.db}
+
+        def set_view(resource: str, allowed: bool) -> None:
+            perm = self.db.scalar(
+                select(RolePermission).where(
+                    RolePermission.role_id == self.lead.role_id, RolePermission.resource == resource
+                )
+            )
+            perm.can_view = allowed
+            self.db.commit()
+
+        def assert_forbidden(func, *args, **kwargs) -> None:
+            with self.assertRaises(HTTPException) as ctx:
+                func(*args, **kwargs)
+            self.assertEqual(ctx.exception.status_code, 403)
+
+        # Project roles still add rights that the portal Member role lacks
+        sprint_id = create_sprint(self.open_project.id, CreateSprintRequest(name="S"), req, **lead)["sprint"]["id"]
+        task_id = create_task(
+            self.open_project.id, CreateTaskRequest(title="T", assignee_id=self.lead.id), req, **lead
+        )["task"]["id"]
+        add_task_to_sprint(sprint_id, task_id, req, **lead)
+        start_sprint(sprint_id, req, **lead)
+        self.assertEqual(len(get_member_dashboard(**lead)["tasks_due_soon"]), 1)
+
+        set_view("tasks", False)
+        assert_forbidden(create_task, self.open_project.id, CreateTaskRequest(title="X"), req, **lead)
+        assert_forbidden(update_task, task_id, UpdateTaskRequest(title="X"), req, **lead)
+        assert_forbidden(remove_task_from_sprint, sprint_id, task_id, req, **lead)
+        self.assertEqual(get_sprint_detail(sprint_id, _perm=self.lead, **lead)["sprint_tasks"], [])
+        dash = get_member_dashboard(**lead)
+        self.assertEqual(dash["tasks_due_soon"], [])
+        self.assertIsNotNone(dash["current_sprint"])
+
+        set_view("sprints", False)
+        assert_forbidden(create_sprint, self.open_project.id, CreateSprintRequest(name="X"), req, **lead)
+        assert_forbidden(update_sprint, sprint_id, UpdateSprintRequest(name="X"), req, **lead)
+        assert_forbidden(
+            add_retro_card, sprint_id, CreateRetroCardRequest(column_type="went_well", content="X"), req, **lead
+        )
+        self.assertIsNone(get_member_dashboard(**lead)["current_sprint"])
 
     def test_sprint_lifecycle_permissions_and_single_active_sprint_invariant(self) -> None:
         req = self._csrf_req()

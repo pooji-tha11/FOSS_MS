@@ -404,12 +404,32 @@ def edit_member(
                             detail=f"Cannot remove or demote the last Project Lead on project {proj_label}.",
                         )
 
-        db.execute(delete(ProjectMember).where(ProjectMember.user_id == user.id))
+        # Update rows in place so specialty labels and join dates survive
+        current_by_project = {pm.project_id: pm for pm in current_pms}
+        for pid, cur_pm in current_by_project.items():
+            if pid not in desired_map:
+                db.delete(cur_pm)
         for pid, prole in desired_map.items():
-            proj = db.get(Project, pid)
-            if proj is None:
+            if pid in current_by_project:
+                current_by_project[pid].project_role = prole
+                continue
+            if db.get(Project, pid) is None:
                 raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Unknown project id {pid}.")
             db.add(ProjectMember(project_id=pid, user_id=user.id, project_role=prole))
+
+        # Projects this user no longer leads need another of their leads as primary
+        db.flush()
+        for cur_pm in current_pms:
+            proj = cur_pm.project
+            if proj and proj.lead_id == user.id and desired_map.get(proj.id) != "project_lead":
+                proj.lead_id = db.scalar(
+                    select(ProjectMember.user_id)
+                    .where(
+                        ProjectMember.project_id == proj.id,
+                        ProjectMember.project_role == "project_lead",
+                    )
+                    .order_by(ProjectMember.id.asc())
+                )
         log_audit(
             db,
             actor=admin,

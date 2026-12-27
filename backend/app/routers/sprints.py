@@ -10,7 +10,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session as DbSession, joinedload
 
 from app.database import get_db
-from app.dependencies.auth import get_current_user, require_permission
+from app.dependencies.auth import ensure_permission, get_current_user, has_permission, require_permission
 from app.models import (
     Project,
     ProjectMember,
@@ -142,6 +142,8 @@ def _require_retro_participant(project: Project, user: User) -> None:
 
 
 def _get_visible_sprint_or_404(db: DbSession, sprint_id: int, user: User) -> tuple[Sprint, Project]:
+    # Project roles add sprint rights, but only when the portal role can view sprints
+    ensure_permission(db, user, "sprints", "view")
     sprint = db.scalar(select(Sprint).where(Sprint.id == sprint_id))
     if sprint is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sprint not found.")
@@ -277,10 +279,23 @@ def _serialize_sprint_summary(sprint: Sprint, project: Project, user: User, *, t
     }
 
 
+def _serialize_task_lists(
+    db: DbSession, user: User, sprint_tasks: list[Task], backlog_tasks: list[Task]
+) -> dict[str, list[dict]]:
+    """Return sprint and backlog task cards, or empty lists if the user cannot view tasks."""
+    if not has_permission(db, user, "tasks", "view"):
+        return {"sprint_tasks": [], "backlog_tasks": []}
+    counts = _attachment_counts_map(db, [t.id for t in sprint_tasks + backlog_tasks])
+    return {
+        "sprint_tasks": [_serialize_task_card(t, attachments_count=counts.get(t.id, 0)) for t in sprint_tasks],
+        "backlog_tasks": [_serialize_task_card(t, attachments_count=counts.get(t.id, 0)) for t in backlog_tasks],
+    }
+
+
 def _serialize_planning_bundle(db: DbSession, sprint: Sprint, project: Project, user: User) -> dict:
     sprint_tasks = _load_project_tasks(db, project.id, sprint_id=sprint.id, in_sprint=True)
     backlog_tasks = _load_project_tasks(db, project.id, sprint_id=None, in_sprint=False)
-    counts = _attachment_counts_map(db, [t.id for t in sprint_tasks + backlog_tasks])
+    task_cards = _serialize_task_lists(db, user, sprint_tasks, backlog_tasks)
 
     return {
         "sprint": _serialize_sprint_summary(sprint, project, user, tasks=sprint_tasks),
@@ -291,8 +306,7 @@ def _serialize_planning_bundle(db: DbSession, sprint: Sprint, project: Project, 
             "visibility": project.visibility,
             "status": project.status,
         },
-        "sprint_tasks": [_serialize_task_card(t, attachments_count=counts.get(t.id, 0)) for t in sprint_tasks],
-        "backlog_tasks": [_serialize_task_card(t, attachments_count=counts.get(t.id, 0)) for t in backlog_tasks],
+        **task_cards,
         "burndown": _compute_burndown(sprint, sprint_tasks),
         "capabilities": _sprint_capabilities(project, user),
     }
@@ -435,6 +449,7 @@ def create_sprint(
 ) -> dict:
     """Create a planned sprint (Project Lead of this project or Club Admin only)."""
     verify_csrf(request)
+    ensure_permission(db, user, "sprints", "view")
     project = _get_visible_project_or_404(db, project_id, user)
     _require_sprint_manager(project, user)
 
@@ -512,7 +527,7 @@ def get_project_planning(
         if selected is not None
         else []
     )
-    counts = _attachment_counts_map(db, [t.id for t in sprint_tasks + backlog_tasks])
+    task_cards = _serialize_task_lists(db, user, sprint_tasks, backlog_tasks)
 
     return {
         "project": {
@@ -529,8 +544,7 @@ def get_project_planning(
             if selected is not None
             else None
         ),
-        "sprint_tasks": [_serialize_task_card(t, attachments_count=counts.get(t.id, 0)) for t in sprint_tasks],
-        "backlog_tasks": [_serialize_task_card(t, attachments_count=counts.get(t.id, 0)) for t in backlog_tasks],
+        **task_cards,
         "burndown": _compute_burndown(selected, sprint_tasks) if selected is not None else None,
         "capabilities": _sprint_capabilities(project, user),
     }
@@ -719,6 +733,7 @@ def add_task_to_sprint(
     """Move a task into a sprint (requires Maintainer, Project Lead, or Club Admin)."""
     verify_csrf(request)
     sprint, project = _get_visible_sprint_or_404(db, sprint_id, user)
+    ensure_permission(db, user, "tasks", "view")
     _require_sprint_planner(project, user)
 
     if sprint.status in ("completed", "archived"):
@@ -762,6 +777,7 @@ def remove_task_from_sprint(
     """Move a task out of a sprint back to backlog (requires Maintainer or above)."""
     verify_csrf(request)
     sprint, project = _get_visible_sprint_or_404(db, sprint_id, user)
+    ensure_permission(db, user, "tasks", "view")
     _require_sprint_planner(project, user)
 
     if sprint.status in ("completed", "archived"):

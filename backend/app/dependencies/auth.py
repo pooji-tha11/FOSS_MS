@@ -87,26 +87,37 @@ def require_club_admin(user: User = Depends(get_current_user)) -> User:
     return user
 
 
+_ACTION_COLUMNS = {"view": "can_view", "create": "can_create", "edit": "can_edit", "delete": "can_delete"}
+
+
+def has_permission(db: DbSession, user: User, resource: str, action: str) -> bool:
+    """Return True iff the user's portal role grants an action on a resource."""
+    perm = db.scalar(
+        select(RolePermission).where(
+            RolePermission.role_id == user.role_id,
+            RolePermission.resource == resource,
+        )
+    )
+    return perm is not None and bool(getattr(perm, _ACTION_COLUMNS[action]))
+
+
+def ensure_permission(db: DbSession, user: User, resource: str, action: str) -> None:
+    """Raise 403 unless the user's portal role grants an action on a resource."""
+    if not has_permission(db, user, resource, action):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Missing {action} permission on {resource}.",
+        )
+
+
 def require_permission(resource: str, action: str):
     """Return a dependency enforcing CRUD permission on a portal resource."""
-    valid_actions = {"view": "can_view", "create": "can_create", "edit": "can_edit", "delete": "can_delete"}
-    column_name = valid_actions[action]
 
     def _checker(
         user: User = Depends(get_current_user),
         db: DbSession = Depends(get_db),
     ) -> User:
-        perm = db.scalar(
-            select(RolePermission).where(
-                RolePermission.role_id == user.role_id,
-                RolePermission.resource == resource,
-            )
-        )
-        if perm is None or not getattr(perm, column_name):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Missing {action} permission on {resource}.",
-            )
+        ensure_permission(db, user, resource, action)
         return user
 
     return _checker

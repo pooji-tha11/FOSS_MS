@@ -6,7 +6,7 @@ from typing import Annotated, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, field_validator
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session as DbSession, joinedload
 
 from app.database import get_db
@@ -471,45 +471,59 @@ def admin_edit_project(
         project.is_public_featured = payload.is_public_featured
         changes.append(f"public_featured={payload.is_public_featured}")
 
+    new_lead: Optional[User] = None
+    if payload.lead_id is not None and payload.lead_id != project.lead_id:
+        new_lead = db.get(User, payload.lead_id)
+        if new_lead is None or new_lead.status != "active":
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid Project Lead user.")
+
+    current = {pm.user_id: pm for pm in project.members}
     if payload.members is not None:
-        has_lead = any(m.project_role == "project_lead" for m in payload.members)
-        if not has_lead:
+        desired: dict[int, ProjectMemberInput] = {}
+        for m in payload.members:
+            desired.setdefault(m.user_id, m)
+        kept_ids = set(desired) | ({new_lead.id} if new_lead else set())
+        if new_lead is None and not any(m.project_role == "project_lead" for m in desired.values()):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="A project must always have at least one Project Lead.",
             )
-        db.execute(delete(ProjectMember).where(ProjectMember.project_id == project.id))
-        seen: set[int] = set()
-        for m in payload.members:
-            if m.user_id in seen:
-                continue
-            u = db.get(User, m.user_id)
-            if u is None or u.status == "suspended":
-                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Invalid user {m.user_id}.")
-            seen.add(m.user_id)
-            db.add(
-                ProjectMember(
-                    project_id=project.id,
-                    user_id=m.user_id,
-                    project_role=m.project_role,
-                    specialty_label=m.specialty_label,
+
+        # Update rows in place so fields the client did not send, like specialty labels, survive
+        members_changed = False
+        for uid, pm in current.items():
+            if uid not in kept_ids:
+                project.members.remove(pm)
+                members_changed = True
+        for uid, m in desired.items():
+            pm = current.get(uid)
+            if pm is None:
+                u = db.get(User, uid)
+                if u is None or u.status == "suspended":
+                    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Invalid user {uid}.")
+                project.members.append(
+                    ProjectMember(user_id=uid, project_role=m.project_role, specialty_label=m.specialty_label)
                 )
-            )
-        db.flush()
-        db.refresh(project)
-        _sync_lead_id(project)
-        changes.append("members")
-    elif payload.lead_id is not None and payload.lead_id != project.lead_id:
-        lead_u = db.get(User, payload.lead_id)
-        if lead_u is None or lead_u.status != "active":
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid Project Lead user.")
-        existing_pm = next((m for m in project.members if m.user_id == lead_u.id), None)
-        if existing_pm:
-            existing_pm.project_role = "project_lead"
+                members_changed = True
+                continue
+            if pm.project_role != m.project_role:
+                pm.project_role = m.project_role
+                members_changed = True
+            if "specialty_label" in m.model_fields_set and pm.specialty_label != m.specialty_label:
+                pm.specialty_label = m.specialty_label
+                members_changed = True
+        if members_changed:
+            changes.append("members")
+
+    if new_lead is not None:
+        lead_pm = next((pm for pm in project.members if pm.user_id == new_lead.id), None)
+        if lead_pm is None:
+            project.members.append(ProjectMember(user_id=new_lead.id, project_role="project_lead"))
         else:
-            db.add(ProjectMember(project_id=project.id, user_id=lead_u.id, project_role="project_lead"))
-        project.lead_id = lead_u.id
-        changes.append(f"lead={lead_u.full_name}")
+            lead_pm.project_role = "project_lead"
+        project.lead_id = new_lead.id
+        changes.append(f"lead={new_lead.full_name}")
+    _sync_lead_id(project)
 
     if changes:
         action_name = "Project Archived" if payload.status == "archived" else "Project Updated"

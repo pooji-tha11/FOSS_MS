@@ -28,7 +28,7 @@ from app.services.attachments import (
     store_attachment_bytes,
 )
 from app.services.auth import log_audit, verify_csrf
-from app.services.notifications import notify_ticket_mentions, notify_ticket_reply
+from app.services.notifications import notify_ticket_assigned, notify_ticket_mentions, notify_ticket_reply
 from app.services.sanitize import sanitize_markdown
 
 router = APIRouter(prefix="/api/v1", tags=["tickets"])
@@ -533,6 +533,7 @@ def create_ticket(
         summary=f"Opened {ticket.ticket_key} ({TICKET_TYPE_LABELS[ticket.ticket_type]}) sent to {recipient.full_name}",
         ip_address=request.client.host if request.client else None,
     )
+    notify_ticket_assigned(db, ticket=ticket, assignee=recipient, actor=user)
     db.commit()
     loaded = _load_ticket(db, ticket.id)
     if clean_desc:
@@ -940,7 +941,9 @@ def admin_reassign_ticket(
         )
 
     old_name = ticket.assignee.full_name if ticket.assignee else "Unassigned"
-    ticket.assignee_id = target_user.id
+    if ticket.assignee_id != target_user.id:
+        ticket.assignee_id = target_user.id
+        notify_ticket_assigned(db, ticket=ticket, assignee=target_user, actor=admin)
     ticket.last_activity_at = utcnow()
     _record_ticket_activity(db, ticket.id, admin, f"reassigned from {old_name} to {target_user.full_name}")
     log_audit(
@@ -1044,7 +1047,9 @@ def admin_bulk_tickets(
 
         for t in targets:
             old_name = t.assignee.full_name if t.assignee else "Unassigned"
-            t.assignee_id = target_user.id
+            if t.assignee_id != target_user.id:
+                t.assignee_id = target_user.id
+                notify_ticket_assigned(db, ticket=t, assignee=target_user, actor=admin)
             t.last_activity_at = now
             _record_ticket_activity(db, t.id, admin, f"reassigned from {old_name} to {target_user.full_name}")
             log_audit(

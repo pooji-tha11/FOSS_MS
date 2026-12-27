@@ -164,7 +164,7 @@ export default function RolesPermissionsPage() {
               })}
             </div>
             <p className="font-body text-body-sm text-muted-text px-1">
-              Club Admin permissions are fixed. Project Lead, Maintainer, and Contributor are project-level roles configured per project in Phase 2.
+              Club Admin permissions are fixed. For tasks and sprints, turning View off blocks them everywhere. Otherwise, who can create, edit, or delete them is set by each person's project role (Project Lead, Maintainer, or Contributor).
             </p>
           </section>
 

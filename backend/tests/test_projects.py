@@ -358,6 +358,75 @@ class ProjectsTests(unittest.TestCase):
         self.assertIn("Project Archived", audit_names)
         self.assertIn("Project Deleted", audit_names)
 
+    def test_admin_edit_changes_lead_and_preserves_member_details(self) -> None:
+        admin = {"admin": self.admin_user, "_perm": self.admin_user, "db": self.db}
+        proj_id = admin_create_project(
+            CreateProjectRequest(
+                key="EDIT",
+                name="Edit me",
+                lead_id=self.lead_user.id,
+                members=[
+                    ProjectMemberInput(user_id=self.maint_user.id, project_role="maintainer", specialty_label="Infra"),
+                    ProjectMemberInput(user_id=self.contrib_user.id, specialty_label="Docs"),
+                ],
+            ),
+            self.admin_req, **admin,
+        )["project"]["id"]
+        self.contrib_user.status = "suspended"
+        self.outsider_user.status = "suspended"
+        self.db.commit()
+
+        def edit(lead_id: int, roles: dict[int, str]) -> tuple[dict, dict[int, dict]]:
+            updated = admin_edit_project(
+                proj_id,
+                AdminEditProjectRequest(
+                    lead_id=lead_id,
+                    members=[ProjectMemberInput(user_id=u, project_role=r) for u, r in roles.items()],
+                ),
+                self.admin_req, **admin,
+            )["project"]
+            return updated, {m["user_id"]: m for m in updated["members"]}
+
+        # New lead applies, a suspended existing member is fine, and unsent labels survive
+        roles = {
+            self.lead_user.id: "contributor",
+            self.maint_user.id: "project_lead",
+            self.contrib_user.id: "contributor",
+        }
+        updated, members = edit(self.maint_user.id, roles)
+        self.assertEqual(updated["lead_id"], self.maint_user.id)
+        self.assertEqual({u: m["project_role"] for u, m in members.items()}, roles)
+        self.assertEqual(members[self.maint_user.id]["specialty_label"], "Infra")
+        self.assertEqual(members[self.contrib_user.id]["specialty_label"], "Docs")
+
+        # Newly adding a suspended user, or making one the lead, is still rejected
+        for lead_id, new_roles in (
+            (self.maint_user.id, {**roles, self.outsider_user.id: "contributor"}),
+            (self.contrib_user.id, roles),
+        ):
+            with self.assertRaises(HTTPException) as ctx:
+                edit(lead_id, new_roles)
+            self.assertEqual(ctx.exception.status_code, 400)
+            self.db.rollback()
+
+        # Omitted members are removed
+        _, members = edit(self.maint_user.id, {self.maint_user.id: "project_lead", self.lead_user.id: "project_lead"})
+        self.assertEqual(set(members), {self.maint_user.id, self.lead_user.id})
+
+        # Edit Member keeps the label and hands the primary lead over on demotion
+        edit_member(
+            self.maint_user.id,
+            EditMemberRequest(
+                project_memberships=[MemberProjectAssignment(project_id=proj_id, project_role="maintainer")]
+            ),
+            self.admin_req, **admin,
+        )
+        self.db.expire_all()
+        final = get_project_detail(proj_id, user=self.admin_user, _perm=self.admin_user, db=self.db)["project"]
+        self.assertEqual(final["lead_id"], self.lead_user.id)
+        labels = {m["user_id"]: m["specialty_label"] for m in final["members"]}
+        self.assertEqual(labels[self.maint_user.id], "Infra")
+
     def test_project_pickers_in_invite_edit_member_and_onboarding(self) -> None:
         """Invite Member, Edit Member, and Profile Setup Wizard assign project memberships cleanly."""
         p_open = admin_create_project(

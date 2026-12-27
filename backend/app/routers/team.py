@@ -7,7 +7,7 @@ from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session as DbSession, joinedload
 
 from app.database import get_db
-from app.dependencies.auth import get_current_user, require_permission
+from app.dependencies.auth import get_current_user, has_permission, require_permission
 from app.models import Project, ProjectMember, Role, Task, User, UserSkill
 from app.routers.projects import _get_visible_project_or_404
 from app.services.notifications import user_can_access_project
@@ -221,7 +221,7 @@ def get_member_profile(
                         else (t.updated_at.isoformat() if t.updated_at else None)
                     ),
                 }
-                for t in completed_tasks[:25]
+                for t in (completed_tasks[:25] if has_permission(db, user, "tasks", "view") else [])
             ],
         },
     }

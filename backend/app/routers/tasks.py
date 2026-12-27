@@ -9,7 +9,7 @@ from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.orm import Session as DbSession, joinedload
 
 from app.database import get_db
-from app.dependencies.auth import get_current_user, require_permission
+from app.dependencies.auth import ensure_permission, get_current_user, require_permission
 from app.models import (
     Attachment,
     Project,
@@ -201,6 +201,8 @@ def _get_capabilities(project: Project, user: User) -> dict[str, bool]:
 
 
 def _require_project_task_action(db: DbSession, project_id: int, user: User, action: str) -> Project:
+    # Project roles add create/edit/delete rights, but only when the portal role can view tasks
+    ensure_permission(db, user, "tasks", "view")
     project = _get_visible_project_or_404(db, project_id, user)
     caps = _get_capabilities(project, user)
     cap_key = f"can_{action}"
@@ -230,6 +232,7 @@ def _load_task(db: DbSession, task_id: int) -> Optional[Task]:
 def _require_task_with_action(
     db: DbSession, task_id: int, user: User, action: str
 ) -> tuple[Task, Project]:
+    ensure_permission(db, user, "tasks", "view")
     task = _load_task(db, task_id)
     if task is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found.")

@@ -1,12 +1,11 @@
 """Shared attachment download and delete routes (used by Tasks now and Tickets in Phase 3)."""
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app.database import get_db
-from app.dependencies.auth import get_current_user
-from app.models import Attachment, Project, RolePermission, TaskActivity, TicketActivity, TicketMessage, User
+from app.dependencies.auth import ensure_permission, get_current_user
+from app.models import Attachment, Project, TaskActivity, TicketActivity, TicketMessage, User
 from app.routers.tasks import _load_task, _require_task_with_action, _serialize_task_detail
 from app.routers.tickets import (
     _get_visible_ticket_or_404,
@@ -18,20 +17,6 @@ from app.services.attachments import build_attachment_download_response, delete_
 from app.services.auth import log_audit, verify_csrf
 
 router = APIRouter(prefix="/api/v1", tags=["attachments"])
-
-
-def _require_resource_view_permission(db: DbSession, user: User, resource: str) -> None:
-    perm = db.scalar(
-        select(RolePermission).where(
-            RolePermission.role_id == user.role_id,
-            RolePermission.resource == resource,
-        )
-    )
-    if perm is None or not perm.can_view:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Missing view permission on {resource}.",
-        )
 
 
 def _resolve_ticket_id_for_attachment(db: DbSession, attachment: Attachment) -> int:
@@ -68,13 +53,13 @@ def download_attachment(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attachment not found.")
 
     if attachment.entity_type == "task":
-        _require_resource_view_permission(db, user, "tasks")
+        ensure_permission(db, user, "tasks", "view")
         # Enforces project visibility: non-members of invite_only projects receive 404
         _require_task_with_action(db, attachment.entity_id, user, "view")
         return build_attachment_download_response(attachment)
 
     if attachment.entity_type in ("ticket", "ticket_message"):
-        _require_resource_view_permission(db, user, "tickets")
+        ensure_permission(db, user, "tickets", "view")
         parent_ticket_id = _resolve_ticket_id_for_attachment(db, attachment)
         # Enforces strict ticket visibility (leave_absence/access hidden with 404 even to project members)
         _get_visible_ticket_or_404(db, parent_ticket_id, user)

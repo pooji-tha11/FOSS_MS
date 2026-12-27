@@ -155,6 +155,11 @@ export default function CreateEditProjectPage() {
     }
   }
 
+  // A suspended lead is not an eligible user, but must still show as the current selection
+  const inactiveLead = members.find(
+    (m) => m.user_id === Number(leadId) && !eligibleUsers.some((u) => u.id === m.user_id)
+  );
+
   const unaddedUsers = eligibleUsers.filter(
     (u) => u.id !== Number(leadId) && !members.some((m) => m.user_id === u.id)
   );
@@ -323,6 +328,11 @@ export default function CreateEditProjectPage() {
                 onChange={(e) => setLeadId(e.target.value)}
                 className="w-full px-3 py-2 rounded-sm bg-surface border border-border-subtle text-body-md focus:outline-none focus:border-foss-green"
               >
+                {inactiveLead && (
+                  <option value={inactiveLead.user_id}>
+                    {inactiveLead.full_name} ({inactiveLead.email}) - not active
+                  </option>
+                )}
                 {eligibleUsers.map((u) => (
                   <option key={u.id} value={u.id}>
                     {u.full_name} ({u.email})

@@ -9,7 +9,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session as DbSession, joinedload
 
 from app.database import get_db
-from app.dependencies.auth import get_current_user, require_club_admin
+from app.dependencies.auth import get_current_user, has_permission, require_club_admin
 from app.models import (
     Announcement,
     AuditLog,
@@ -233,6 +233,9 @@ def get_member_dashboard(
     week_start = today - timedelta(days=today.weekday())
     week_end = week_start + timedelta(days=6)
     is_admin = bool(user.role and user.role.name == "club_admin")
+    can_view_projects = has_permission(db, user, "projects", "view")
+    can_view_tasks = has_permission(db, user, "tasks", "view")
+    can_view_sprints = has_permission(db, user, "sprints", "view")
 
     # Accessible projects (all non-draft visible projects; active counted separately)
     all_projects = (
@@ -246,7 +249,9 @@ def get_member_dashboard(
     )
     accessible_projects = [p for p in all_projects if user_can_access_project(p, user)]
     accessible_project_ids = [p.id for p in accessible_projects]
-    active_projects = [p for p in accessible_projects if p.status == "active"]
+    active_projects = (
+        [p for p in accessible_projects if p.status == "active"] if can_view_projects else []
+    )
 
     # Map project role for quick capability calculation
     role_by_project: dict[int, Optional[str]] = {}
@@ -293,7 +298,7 @@ def get_member_dashboard(
 
     # Accessible tasks assigned to the user
     assigned_tasks: list[Task] = []
-    if accessible_project_ids:
+    if can_view_tasks and accessible_project_ids:
         assigned_tasks = (
             db.scalars(
                 select(Task)
@@ -368,7 +373,7 @@ def get_member_dashboard(
     # Active sprint in accessible projects (prefer member's own projects first)
     current_sprint_payload = None
     sprint_day_value = "No active sprint"
-    if accessible_project_ids:
+    if can_view_sprints and accessible_project_ids:
         active_sprints = (
             db.scalars(
                 select(Sprint)

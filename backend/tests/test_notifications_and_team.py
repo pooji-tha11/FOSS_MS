@@ -48,10 +48,15 @@ from app.routers.tasks import (
 from app.routers.team import get_member_profile, list_team_directory
 from app.routers.tickets import (
     CreateTicketMessageRequest,
+    BulkTicketActionRequest,
     CreateTicketRequest,
+    ReassignTicketRequest,
     add_ticket_message,
+    admin_bulk_tickets,
+    admin_reassign_ticket,
     create_ticket,
 )
+from app.services.email import finish_pending_emails
 
 
 def _csrf_req():
@@ -320,14 +325,14 @@ class NotificationsAndTeamTests(unittest.TestCase):
             self.db,
         )
 
-        # Contrib should see task_assigned, mention, 2x sprint_update, ticket_reply = 5 unread
+        # Contrib should see task_assigned, mention, 2x sprint_update, ticket assigned, ticket reply = 6 unread
         contrib_feed = list_notifications("all", 50, self.contrib, self.db)
         categories = {n["category"] for n in contrib_feed["items"]}
         self.assertEqual(
             categories,
             {"task_assigned", "mention", "sprint_update", "ticket_reply"},
         )
-        self.assertEqual(contrib_feed["unread_count"], 5)
+        self.assertEqual(contrib_feed["unread_count"], 6)
 
         # Filter by mentions
         mentions_feed = list_notifications("mentions", 50, self.contrib, self.db)
@@ -345,15 +350,52 @@ class NotificationsAndTeamTests(unittest.TestCase):
         # Contrib marks one read, unread count drops by 1
         marked = mark_notification_read(first_id, _csrf_req(), self.contrib, self.db)
         self.assertTrue(marked["notification"]["is_read"])
-        self.assertEqual(marked["unread_count"], 4)
+        self.assertEqual(marked["unread_count"], 5)
 
         unread_only = list_notifications("unread", 50, self.contrib, self.db)
-        self.assertEqual(len(unread_only["items"]), 4)
+        self.assertEqual(len(unread_only["items"]), 5)
 
         # Mark all as read clears unread count
         all_done = mark_all_notifications_read(_csrf_req(), self.contrib, self.db)
         self.assertEqual(all_done["unread_count"], 0)
         self.assertEqual(list_notifications("unread", 50, self.contrib, self.db)["items"], [])
+
+    def test_ticket_assignee_notified_on_create_and_reassign(self) -> None:
+        """New assignees are told once; self-assignment and unchanged assignees stay silent."""
+        def titles(user: User) -> list[str]:
+            return [n["title"] for n in list_notifications("all", 50, user, self.db)["items"]]
+
+        def create(subject: str, ticket_type: str, assignee: User) -> int:
+            return create_ticket(
+                CreateTicketRequest(subject=subject, ticket_type=ticket_type, assignee_id=assignee.id),
+                _csrf_req(), self.lead, self.lead, self.db,
+            )["ticket"]["id"]
+
+        def reassign(ticket_id: int, assignee: User) -> None:
+            admin_reassign_ticket(
+                ticket_id, ReassignTicketRequest(assignee_id=assignee.id),
+                _csrf_req(), self.admin, self.admin, self.db,
+            )
+
+        public_id = create("Fix the printer", "help_request", self.contrib)
+        self.assertEqual(len(titles(self.contrib)), 1)
+        self.assertIn("Fix the printer", titles(self.contrib)[0])
+
+        reassign(public_id, self.contrib)  # Unchanged
+        self.assertEqual(len(titles(self.contrib)), 1)
+        reassign(public_id, self.outsider)
+        self.assertIn("Fix the printer", titles(self.outsider)[0])
+
+        private_id = create("SECRET_REASON", "leave_absence", self.contrib)
+        admin_bulk_tickets(
+            BulkTicketActionRequest(ticket_ids=[public_id, private_id], action="reassign", assignee_id=self.outsider.id),
+            _csrf_req(), self.admin, self.admin, self.db,
+        )
+        self.assertEqual(len(titles(self.outsider)), 2)  # Only the private one is new to them
+        self.assertNotIn("SECRET_REASON", " ".join(titles(self.contrib) + titles(self.outsider)))
+
+        create("Note to self", "help_request", self.lead)
+        self.assertEqual(titles(self.lead), [])
 
     def test_notifications_access_control_for_invite_only_and_inactive_users(self) -> None:
         """Mentions, sprint updates, and inactive targets never notify unauthorized/inactive users."""
@@ -448,6 +490,7 @@ class NotificationsAndTeamTests(unittest.TestCase):
                 self.lead,
                 self.db,
             )
+            finish_pending_emails()
 
         printed_emails = stdout_buf.getvalue()
         self.assertIn("[DEV EMAIL]", printed_emails)
@@ -500,6 +543,7 @@ class NotificationsAndTeamTests(unittest.TestCase):
                 self.lead,
                 self.db,
             )
+            finish_pending_emails()
 
         out = buf.getvalue()
         # Email sent for task_assigned, NOT for mention

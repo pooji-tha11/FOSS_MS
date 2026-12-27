@@ -249,6 +249,35 @@ def notify_ticket_mentions(
     return created
 
 
+def notify_ticket_assigned(
+    db: DbSession, *, ticket: Ticket, assignee: User, actor: User
+) -> Optional[Notification]:
+    """Notify the person a ticket was sent or reassigned to, hiding private ticket content."""
+    if not user_can_access_ticket(db, ticket, assignee):
+        return None
+    if ticket.ticket_type in RESTRICTED_TICKET_TYPES:
+        title = f"Private ticket {ticket.ticket_key} was assigned to you"
+        body = (
+            f"Hi {assignee.full_name},\n\n"
+            f"Private ticket {ticket.ticket_key} was assigned to you.\n"
+            f"Sign in to view details: {settings.frontend_url.rstrip('/')}/tickets/{ticket.id}"
+        )
+    else:
+        title = f"{actor.full_name} assigned you {ticket.ticket_key}: {ticket.subject}"
+        body = None
+
+    return dispatch_notification(
+        db,
+        recipient=assignee,
+        actor=actor,
+        category="ticket_reply",
+        title=title,
+        target_url=f"/tickets/{ticket.id}",
+        email_subject=f"[{ticket.ticket_key}] Assigned to you",
+        email_body=body,
+    )
+
+
 def notify_ticket_reply(
     db: DbSession, *, ticket: Ticket, actor: User
 ) -> list[Notification]:

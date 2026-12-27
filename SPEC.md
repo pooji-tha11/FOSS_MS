@@ -32,7 +32,7 @@ There are **only two portal-wide roles**: **`Club Admin`** and **`Member`** (no 
 
 ### 2.2 Project-Level Roles (3 Roles)
 
-Project-level roles are assigned per project in `Project Settings` (or `Create or Edit Project` / `Edit Member`) and **add permissions inside that specific project on top of the user's portal `Member` role** (for example, a `Project Lead` can create, edit, and start sprints inside their project even though `Member` only has view access to sprints globally).
+Project-level roles are assigned per project in `Project Settings` (or `Create or Edit Project` / `Edit Member`) and **add permissions inside that specific project on top of the user's portal `Member` role** (for example, a `Project Lead` can create, edit, and start sprints inside their project even though `Member` only has view access to sprints globally). They never override a switched-off `View`: without `View` on `Tasks` or `Sprints`, a member cannot read or change them in any project.
 
 | Project Role | Additional In-Project Capabilities `[ASSUMPTION]` |
 | --- | --- |
