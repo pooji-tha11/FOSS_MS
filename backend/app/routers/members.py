@@ -14,7 +14,7 @@ from app.database import get_db
 from app.dependencies.auth import require_club_admin, require_permission
 from app.models import AuditLog, Invitation, NotificationPreference, Project, ProjectMember, Role, Session, User
 from app.services.auth import hash_token, log_audit, utcnow, verify_csrf
-from app.services.email import send_invitation_email
+from app.services.email import queue_invitation_email
 
 router = APIRouter(prefix="/api/v1/admin/members", tags=["admin-members"])
 
@@ -260,7 +260,8 @@ def invite_members(
             summary=f"Invited {email} as {target_role.display_name}",
             ip_address=ip_address,
         )
-        send_invitation_email(
+        queue_invitation_email(
+            db,
             to_email=email,
             inviter_name=admin.full_name,
             role_display_name=target_role.display_name,

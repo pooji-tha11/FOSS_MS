@@ -1,6 +1,7 @@
 """FastAPI application entrypoint."""
 
 from contextlib import asynccontextmanager
+import logging
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -27,6 +28,7 @@ from app.routers.tasks import router as tasks_router
 from app.routers.team import router as team_router
 from app.routers.tickets import admin_router as admin_tickets_router
 from app.routers.tickets import router as tickets_router
+from app.services.email import finish_pending_emails
 
 
 def validate_startup_security() -> None:
@@ -41,9 +43,14 @@ def validate_startup_security() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Run startup security validations."""
+    """Validate configuration on startup and finish sending emails on shutdown."""
     validate_startup_security()
+    if settings.env.strip().lower() != "development" and not settings.smtp_host:
+        logging.getLogger("app.email").warning(
+            "SMTP_HOST is not set: invitation and notification emails will not be sent."
+        )
     yield
+    finish_pending_emails()
 
 
 app = FastAPI(

@@ -17,7 +17,7 @@ from app.models import (
     Ticket,
     User,
 )
-from app.services.email import send_notification_email
+from app.services.email import queue_email
 
 MENTION_RE = re.compile(
     r"(?:^|(?<=[\s(\[,]))@([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|[A-Za-z0-9._-]{2,})"
@@ -134,7 +134,7 @@ def dispatch_notification(
     email_subject: Optional[str] = None,
     email_body: Optional[str] = None,
 ) -> Optional[Notification]:
-    """Create in-app notification and/or send email strictly honoring user preferences."""
+    """Create in-app notification and/or queue email strictly honoring user preferences."""
     if recipient is None or recipient.status != "active":
         return None
     if actor is not None and recipient.id == actor.id:
@@ -163,7 +163,7 @@ def dispatch_notification(
         full_link = f"{base_url}{target_url}" if target_url.startswith("/") else target_url
         subj = email_subject or title
         body = email_body or f"Hi {recipient.full_name},\n\n{title}\n\nOpen in portal: {full_link}"
-        send_notification_email(to_email=recipient.email, subject=subj, body=body)
+        queue_email(db, to_email=recipient.email, subject=subj, body=body)
 
     return created
 

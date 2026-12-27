@@ -227,7 +227,7 @@ All tables use SQLite with `PRAGMA foreign_keys=ON` and WAL mode. Columns/constr
 5. **File Uploads, Markdown & Email Dispatch:**
    - Task and ticket attachments (≤ 10 MB) are validated via magic bytes, stored outside webroot with UUID keys, and served with `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff` (avatar upload removed; UI renders a first-letter initial circle). `[ASSUMPTION]`
    - Markdown descriptions/comments are sanitized against XSS before rendering.
-   - Emails (invitations, notification alerts) print to stdout/console in development (`ENV=development`) and send via SMTP in production (`ENV=production`).
+   - Emails (invitations, notification alerts) print to stdout/console in development (`ENV=development`) and send via SMTP in production (`ENV=production`). They are sent in the background after the database commit; delivery failures are logged and never fail the request.
 
 ---
 
