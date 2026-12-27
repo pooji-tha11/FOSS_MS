@@ -167,14 +167,14 @@ export default function MemberDashboardPage() {
 
         {/* Two-Column Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-8 flex flex-col gap-6">
+          <div className="lg:col-span-8 min-w-0 flex flex-col gap-6">
             {/* My Tasks Due Soon */}
-            <section className="bg-surface border border-border-subtle rounded p-5 flex flex-col gap-4">
-              <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
+            <section className="bg-surface border border-border-subtle rounded p-4 sm:p-5 flex flex-col gap-4">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-border-subtle">
                 <h2 className="font-headline text-headline-md text-on-surface">My Tasks Due Soon</h2>
                 <Link
                   to="/my-tasks"
-                  className="font-label text-label-sm text-foss-green-hover hover:underline"
+                  className="font-label text-label-sm text-foss-green-hover hover:underline shrink-0"
                 >
                   View all →
                 </Link>
@@ -186,7 +186,7 @@ export default function MemberDashboardPage() {
               ) : (
                 <ul className="divide-y divide-border-subtle">
                   {tasks.map((task) => (
-                    <li key={task.id} className="py-3 flex items-center justify-between gap-4">
+                    <li key={task.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4">
                       <div className="flex items-center gap-3 min-w-0 flex-1">
                         <input
                           type="checkbox"
@@ -194,11 +194,11 @@ export default function MemberDashboardPage() {
                           disabled={!task.can_toggle || togglingId === task.id}
                           onChange={() => toggleTask(task)}
                           aria-label={`Mark ${task.task_key} complete`}
-                          className="rounded-sm border-border-subtle text-foss-green focus:ring-foss-green disabled:opacity-50"
+                          className="rounded-sm border-border-subtle text-foss-green focus:ring-foss-green disabled:opacity-50 shrink-0"
                         />
                         <Link
                           to={`/projects/${task.project_id}/board?task=${task.id}`}
-                          className="font-body text-body-md text-on-surface hover:text-foss-green-hover truncate"
+                          className="font-body text-body-md text-on-surface hover:text-foss-green-hover truncate min-w-0"
                         >
                           <span className="font-mono text-[12px] text-muted-text mr-2">
                             {task.task_key}
@@ -206,7 +206,7 @@ export default function MemberDashboardPage() {
                           {task.title}
                         </Link>
                       </div>
-                      <div className="flex items-center gap-3 shrink-0">
+                      <div className="flex items-center gap-3 pl-7 sm:pl-0 shrink-0">
                         <span className="font-mono text-mono-sm px-2 py-0.5 rounded bg-page-bg text-muted-text">
                           {task.project_key}
                         </span>
@@ -225,14 +225,14 @@ export default function MemberDashboardPage() {
             </section>
 
             {/* Current Sprint */}
-            <section className="bg-surface border border-border-subtle rounded p-5 flex flex-col gap-4">
+            <section className="bg-surface border border-border-subtle rounded p-4 sm:p-5 flex flex-col gap-4">
               {currentSprint ? (
                 <>
-                  <div className="flex items-center justify-between pb-3 border-b border-border-subtle gap-3">
-                    <div>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-border-subtle gap-2 sm:gap-3">
+                    <div className="min-w-0">
                       <Link
                         to={`/sprints/${currentSprint.id}`}
-                        className="font-headline text-headline-md text-on-surface hover:text-foss-green-hover"
+                        className="font-headline text-headline-md text-on-surface hover:text-foss-green-hover break-words"
                       >
                         Current Sprint · {currentSprint.name}
                       </Link>
@@ -240,7 +240,7 @@ export default function MemberDashboardPage() {
                         {currentSprint.project_name} ({currentSprint.start_date} – {currentSprint.end_date})
                       </p>
                     </div>
-                    <span className="font-mono text-mono-sm text-near-black bg-foss-green-tint px-2.5 py-1 rounded-full shrink-0">
+                    <span className="font-mono text-mono-sm text-near-black bg-foss-green-tint px-2.5 py-1 rounded-full shrink-0 self-start sm:self-auto">
                       {currentSprint.tasks_done} / {currentSprint.tasks_total} tasks · {currentSprint.completion_pct}%
                     </span>
                   </div>
@@ -250,7 +250,7 @@ export default function MemberDashboardPage() {
                       style={{ width: `${currentSprint.completion_pct}%` }}
                     />
                   </div>
-                  <div className="flex items-center justify-between text-body-sm text-muted-text pt-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-body-sm text-muted-text pt-1">
                     <span>
                       Burn-down (remaining {currentSprint.burndown?.unit || "tasks"})
                     </span>
@@ -307,9 +307,9 @@ export default function MemberDashboardPage() {
           </div>
 
           {/* Right Column */}
-          <div className="lg:col-span-4 flex flex-col gap-6">
+          <div className="lg:col-span-4 min-w-0 flex flex-col gap-6">
             {/* My Projects */}
-            <section className="bg-surface border border-border-subtle rounded p-5 flex flex-col gap-4">
+            <section className="bg-surface border border-border-subtle rounded p-4 sm:p-5 flex flex-col gap-4">
               <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
                 <h2 className="font-headline text-headline-md text-on-surface">My Projects</h2>
                 <Link
@@ -352,7 +352,7 @@ export default function MemberDashboardPage() {
             </section>
 
             {/* Open Tickets */}
-            <section className="bg-surface border border-border-subtle rounded p-5 flex flex-col gap-4">
+            <section className="bg-surface border border-border-subtle rounded p-4 sm:p-5 flex flex-col gap-4">
               <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
                 <h2 className="font-headline text-headline-md text-on-surface">Open Tickets</h2>
                 <Link
@@ -387,7 +387,7 @@ export default function MemberDashboardPage() {
             </section>
 
             {/* Announcements */}
-            <section className="bg-surface border border-border-subtle rounded p-5 flex flex-col gap-4">
+            <section className="bg-surface border border-border-subtle rounded p-4 sm:p-5 flex flex-col gap-4">
               <h2 className="font-headline text-headline-md text-on-surface pb-3 border-b border-border-subtle">
                 Announcements
               </h2>

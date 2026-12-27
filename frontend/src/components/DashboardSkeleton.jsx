@@ -5,7 +5,7 @@ export default function DashboardSkeleton() {
       <div className="flex items-center justify-between gap-4">
         <div className="flex flex-col gap-2">
           <h1 className="font-headline text-headline-lg text-on-surface">Dashboard</h1>
-          <div className="h-3.5 w-56 rounded-sm bg-skeleton-base animate-pulse" />
+          <div className="h-3.5 w-56 max-w-full rounded-sm bg-skeleton-base animate-pulse" />
         </div>
       </div>
 
@@ -28,10 +28,10 @@ export default function DashboardSkeleton() {
 
       {/* Middle Two-Column Skeleton */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-8 bg-surface border border-border-subtle rounded p-5 flex flex-col gap-4">
-          <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
-            <div className="h-4 w-36 rounded-sm bg-skeleton-base animate-pulse" />
-            <div className="h-4 w-20 rounded-sm bg-skeleton-shimmer animate-pulse" />
+        <div className="lg:col-span-8 min-w-0 bg-surface border border-border-subtle rounded p-4 sm:p-5 flex flex-col gap-4">
+          <div className="flex items-center justify-between pb-3 border-b border-border-subtle gap-2">
+            <div className="h-4 w-36 max-w-full rounded-sm bg-skeleton-base animate-pulse" />
+            <div className="h-4 w-20 rounded-sm bg-skeleton-shimmer animate-pulse shrink-0" />
           </div>
           {[1, 2, 3, 4, 5].map((r) => (
             <div key={r} className="py-2 flex items-center justify-between gap-4">
@@ -41,7 +41,7 @@ export default function DashboardSkeleton() {
           ))}
         </div>
 
-        <div className="lg:col-span-4 bg-surface border border-border-subtle rounded p-5 flex flex-col gap-4">
+        <div className="lg:col-span-4 min-w-0 bg-surface border border-border-subtle rounded p-4 sm:p-5 flex flex-col gap-4">
           <div className="h-4 w-28 rounded-sm bg-skeleton-base animate-pulse" />
           {[1, 2, 3].map((r) => (
             <div key={r} className="flex flex-col gap-2">

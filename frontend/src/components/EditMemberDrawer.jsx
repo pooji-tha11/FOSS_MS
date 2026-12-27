@@ -152,10 +152,10 @@ export default function EditMemberDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby="edit-member-title"
-        className="w-full max-w-md bg-surface min-h-screen border-l border-border-subtle flex flex-col justify-between shadow-xl overflow-y-auto"
+        className="w-full h-full sm:max-w-md bg-surface sm:border-l border-border-subtle flex flex-col shadow-xl overflow-hidden"
       >
-        <div className="flex flex-col">
-          <div className="px-6 py-4 border-b border-border-subtle flex items-center justify-between gap-4">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col">
+          <div className="px-4 sm:px-6 py-4 border-b border-border-subtle flex items-center justify-between gap-4 shrink-0">
             <h2 id="edit-member-title" className="font-title text-title-md text-on-surface">
               Edit member
             </h2>
@@ -171,7 +171,7 @@ export default function EditMemberDrawer({
             </button>
           </div>
 
-          <form id="edit-member-form" onSubmit={handleSave} className="p-6 flex flex-col gap-5">
+          <form id="edit-member-form" onSubmit={handleSave} className="p-4 sm:p-6 flex flex-col gap-5">
             {error && (
               <div className="px-3.5 py-2.5 rounded-sm bg-status-red-tint border border-status-red text-body-sm text-status-red">
                 {error}
@@ -282,9 +282,9 @@ export default function EditMemberDrawer({
                   {projectMemberships.map((pm) => (
                     <li
                       key={pm.project_id}
-                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-sm bg-page-bg border border-border-subtle"
+                      className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-sm bg-page-bg border border-border-subtle"
                     >
-                      <span className="font-body text-body-sm text-on-surface truncate">
+                      <span className="font-body text-body-sm text-on-surface truncate min-w-0">
                         <span className="font-mono text-[11px] text-muted-text mr-1.5">
                           {pm.key}
                         </span>
@@ -318,12 +318,12 @@ export default function EditMemberDrawer({
               )}
 
               {unjoinedProjects.length > 0 && (
-                <div className="flex items-center gap-2 pt-1">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
                   <select
                     aria-label="Select project to add"
                     value={addProjectId}
                     onChange={(e) => setAddProjectId(e.target.value)}
-                    className="flex-1 px-2.5 py-1.5 rounded-sm bg-surface border border-border-subtle text-body-sm"
+                    className="w-full sm:flex-1 min-w-0 px-2.5 py-1.5 rounded-sm bg-surface border border-border-subtle text-body-sm"
                   >
                     <option value="">Add to project...</option>
                     {unjoinedProjects.map((p) => (
@@ -392,7 +392,7 @@ export default function EditMemberDrawer({
           </form>
         </div>
 
-        <div className="px-6 py-4 border-t border-border-subtle flex items-center justify-end gap-3 bg-surface">
+        <div className="px-4 sm:px-6 py-4 border-t border-border-subtle flex flex-wrap items-center justify-end gap-3 bg-surface shrink-0">
           <button
             type="button"
             onClick={onClose}

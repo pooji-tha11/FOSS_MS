@@ -127,7 +127,7 @@ export default function AllProjectsAdminPage() {
       </div>
 
       <div className="bg-surface border border-border-subtle rounded overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="w-full overflow-x-auto overscroll-x-contain">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-border-subtle bg-page-bg font-label text-label-sm text-muted-text">

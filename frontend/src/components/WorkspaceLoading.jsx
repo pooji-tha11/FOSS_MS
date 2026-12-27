@@ -2,7 +2,8 @@ import BrandMark from "./BrandMark.jsx";
 
 export default function WorkspaceLoading() {
   return (
-    <main className="relative min-h-screen w-full bg-near-black flex flex-col items-center justify-center px-6 overflow-hidden">
+    <div className="h-[100dvh] w-full overflow-y-auto overscroll-none bg-near-black">
+      <main className="relative min-h-[100dvh] w-full bg-near-black flex flex-col items-center justify-center px-6 overflow-hidden">
       <div className="relative z-10 flex flex-col items-center gap-6 max-w-sm w-full">
         <div className="flex items-center gap-3 select-none" aria-label="FOSS Club Portal">
           <BrandMark size={40} />
@@ -38,6 +39,7 @@ export default function WorkspaceLoading() {
         <div className="absolute bottom-8 right-10 w-9 h-9 bg-charcoal border border-foss-green" />
         <div className="absolute bottom-20 right-24 w-6 h-6 bg-foss-green" />
       </div>
-    </main>
+      </main>
+    </div>
   );
 }

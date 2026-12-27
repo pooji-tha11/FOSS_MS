@@ -69,14 +69,14 @@ export default function InviteMemberModal({ open, onClose, onInvited }) {
   }
 
   return (
-    <div className="fixed inset-0 bg-near-black/50 flex items-center justify-center p-4 z-40">
+    <div className="fixed inset-0 bg-near-black/50 flex items-center justify-center p-0 sm:p-4 z-40">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="invite-modal-title"
-        className="w-full max-w-lg bg-surface border border-border-subtle rounded overflow-hidden shadow-lg max-h-[90vh] overflow-y-auto"
+        className="w-full h-full sm:h-auto sm:max-w-lg sm:max-h-[90vh] bg-surface border border-border-subtle rounded-none sm:rounded overflow-hidden shadow-lg flex flex-col"
       >
-        <div className="px-6 py-4 border-b border-border-subtle flex items-center justify-between gap-4">
+        <div className="px-4 sm:px-6 py-4 border-b border-border-subtle flex items-center justify-between gap-4 shrink-0">
           <h2 id="invite-modal-title" className="font-title text-title-md text-on-surface">
             {sentList ? "Invitations sent" : "Invite members"}
           </h2>
@@ -93,7 +93,7 @@ export default function InviteMemberModal({ open, onClose, onInvited }) {
         </div>
 
         {sentList ? (
-          <div className="p-6 flex flex-col gap-5">
+          <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 flex flex-col gap-5">
             <p className="font-body text-body-md text-muted-text">
               Each recipient has been issued a 7-day onboarding invitation (printed to the backend console in development).
             </p>
@@ -121,7 +121,7 @@ export default function InviteMemberModal({ open, onClose, onInvited }) {
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="p-6 flex flex-col gap-4">
+          <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 flex flex-col gap-4">
             {error && (
               <div className="px-3.5 py-2.5 rounded-sm bg-status-red-tint border border-status-red text-body-sm text-status-red">
                 {error}
@@ -197,7 +197,7 @@ export default function InviteMemberModal({ open, onClose, onInvited }) {
               />
             </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-border-subtle">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-border-subtle">
               <span className="inline-flex items-center gap-1.5 font-body text-body-sm text-muted-text">
                 <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                   schedule

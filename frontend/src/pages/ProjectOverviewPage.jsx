@@ -281,37 +281,39 @@ export default function ProjectOverviewPage() {
                   </Link>
                 )}
               </div>
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-border-subtle bg-page-bg font-label text-label-sm text-muted-text">
-                    <th className="px-6 py-3">Member</th>
-                    <th className="px-4 py-3">Email</th>
-                    <th className="px-6 py-3">Project Role</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-subtle font-body text-body-md">
-                  {(project.members || []).map((m) => (
-                    <tr key={m.user_id}>
-                      <td className="px-6 py-3 flex items-center gap-3">
-                        <span className="w-8 h-8 rounded-full bg-near-black text-on-dark font-label text-label-sm flex items-center justify-center shrink-0">
-                          {getInitials(m.full_name)}
-                        </span>
-                        <div>
-                          <span className="font-medium text-on-surface block">{m.full_name}</span>
-                          <span className="font-mono text-[11px] text-muted-text">{m.public_id}</span>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-muted-text">{m.email}</td>
-                      <td className="px-6 py-3">
-                        <StatusBadge
-                          label={ROLE_LABELS[m.project_role] || m.project_role}
-                          variant={m.project_role === "project_lead" ? "green" : "neutral"}
-                        />
-                      </td>
+              <div className="w-full overflow-x-auto overscroll-x-contain">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-border-subtle bg-page-bg font-label text-label-sm text-muted-text">
+                      <th className="px-6 py-3">Member</th>
+                      <th className="px-4 py-3">Email</th>
+                      <th className="px-6 py-3">Project Role</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-border-subtle font-body text-body-md">
+                    {(project.members || []).map((m) => (
+                      <tr key={m.user_id}>
+                        <td className="px-6 py-3 flex items-center gap-3">
+                          <span className="w-8 h-8 rounded-full bg-near-black text-on-dark font-label text-label-sm flex items-center justify-center shrink-0">
+                            {getInitials(m.full_name)}
+                          </span>
+                          <div>
+                            <span className="font-medium text-on-surface block">{m.full_name}</span>
+                            <span className="font-mono text-[11px] text-muted-text">{m.public_id}</span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-muted-text">{m.email}</td>
+                        <td className="px-6 py-3">
+                          <StatusBadge
+                            label={ROLE_LABELS[m.project_role] || m.project_role}
+                            variant={m.project_role === "project_lead" ? "green" : "neutral"}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </section>
           )}
         </>

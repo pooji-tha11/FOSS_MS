@@ -7,7 +7,8 @@ export default function MaintenancePage() {
   const eta = maintenance?.maintenance_eta_utc || "Shortly (UTC)";
 
   return (
-    <main className="relative min-h-screen w-full bg-near-black flex flex-col items-center justify-center px-6 py-12 overflow-hidden">
+    <div className="h-[100dvh] w-full overflow-y-auto overscroll-none bg-near-black">
+      <main className="relative min-h-[100dvh] w-full bg-near-black flex flex-col items-center justify-center px-6 py-12 overflow-hidden">
       <div className="pointer-events-none absolute bottom-0 left-0 w-56 h-44" aria-hidden="true">
         <div className="absolute bottom-6 left-8 w-8 h-8 bg-foss-green" />
         <div className="absolute bottom-16 left-20 w-5 h-5 bg-charcoal border border-foss-green" />
@@ -48,6 +49,7 @@ export default function MaintenancePage() {
           Club Admin sign in
         </Link>
       </div>
-    </main>
+      </main>
+    </div>
   );
 }

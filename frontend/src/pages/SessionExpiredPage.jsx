@@ -10,7 +10,8 @@ export default function SessionExpiredPage() {
   }, [clearSessionExpired]);
 
   return (
-    <main className="relative min-h-screen w-full bg-surface flex flex-col items-center justify-center p-8 overflow-hidden">
+    <div className="h-[100dvh] w-full overflow-y-auto overscroll-none bg-surface">
+      <main className="relative min-h-[100dvh] w-full bg-surface flex flex-col items-center justify-center p-6 sm:p-8 overflow-hidden">
       <div className="pointer-events-none absolute top-0 left-0 w-56 h-44" aria-hidden="true">
         <div className="absolute top-6 left-8 w-8 h-8 bg-near-black" />
         <div className="absolute top-6 left-20 w-6 h-6 bg-foss-green" />
@@ -42,6 +43,7 @@ export default function SessionExpiredPage() {
           Log in again
         </Link>
       </div>
-    </main>
+      </main>
+    </div>
   );
 }

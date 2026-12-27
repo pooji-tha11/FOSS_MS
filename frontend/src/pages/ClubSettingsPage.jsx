@@ -122,7 +122,7 @@ export default function ClubSettingsPage() {
       ) : (
         <form onSubmit={handleSave} className="flex flex-col gap-6">
           {/* Club Identity */}
-          <section className="bg-surface border border-border-subtle rounded p-6 flex flex-col gap-5">
+          <section className="bg-surface border border-border-subtle rounded p-4 sm:p-6 flex flex-col gap-5">
             <h2 className="font-headline text-headline-md text-on-surface border-b border-border-subtle pb-3">
               Club Identity
             </h2>
@@ -201,7 +201,7 @@ export default function ClubSettingsPage() {
           </section>
 
           {/* Workspace Defaults */}
-          <section className="bg-surface border border-border-subtle rounded p-6 flex flex-col gap-5">
+          <section className="bg-surface border border-border-subtle rounded p-4 sm:p-6 flex flex-col gap-5">
             <h2 className="font-headline text-headline-md text-on-surface border-b border-border-subtle pb-3">
               Workspace Defaults
             </h2>
@@ -302,7 +302,7 @@ export default function ClubSettingsPage() {
           </section>
 
           {/* Maintenance Mode */}
-          <section className="bg-surface border border-border-subtle rounded p-6 flex flex-col gap-4">
+          <section className="bg-surface border border-border-subtle rounded p-4 sm:p-6 flex flex-col gap-4">
             <h2 className="font-headline text-headline-md text-on-surface border-b border-border-subtle pb-3">
               Maintenance Mode
             </h2>
@@ -339,18 +339,18 @@ export default function ClubSettingsPage() {
             </div>
           </section>
 
-          <div className="flex items-center justify-end gap-3">
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-3">
             <button
               type="button"
               onClick={handleReset}
-              className="px-4 py-2 rounded-sm bg-surface text-on-surface border border-border-subtle font-label text-label-lg hover:bg-page-bg"
+              className="w-full sm:w-auto px-4 py-2 rounded-sm bg-surface text-on-surface border border-border-subtle font-label text-label-lg hover:bg-page-bg"
             >
               Reset Changes
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 rounded-sm bg-foss-green text-on-dark font-label text-label-lg hover:bg-foss-green-hover disabled:opacity-60"
+              className="w-full sm:w-auto px-5 py-2 rounded-sm bg-foss-green text-on-dark font-label text-label-lg hover:bg-foss-green-hover disabled:opacity-60"
             >
               {saving ? "Saving..." : "Save Settings"}
             </button>

@@ -375,7 +375,7 @@ export default function MyTasksPage() {
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="w-full overflow-x-auto overscroll-x-contain">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-border-subtle bg-page-bg font-label text-label-sm text-muted-text uppercase tracking-wider">
@@ -505,61 +505,65 @@ export default function MyTasksPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-7 border-b border-border-subtle bg-page-bg">
-                {WEEKDAYS.map((day) => (
-                  <div
-                    key={day}
-                    className="py-2 px-3 text-center font-label text-label-sm text-muted-text uppercase tracking-wider"
-                  >
-                    {day}
+              <div className="w-full overflow-x-auto overscroll-x-contain">
+                <div className="min-w-[680px]">
+                  <div className="grid grid-cols-7 border-b border-border-subtle bg-page-bg">
+                    {WEEKDAYS.map((day) => (
+                      <div
+                        key={day}
+                        className="py-2 px-3 text-center font-label text-label-sm text-muted-text uppercase tracking-wider"
+                      >
+                        {day}
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
 
-              <div className="grid grid-cols-7 divide-x divide-y divide-border-subtle">
-                {calendarCells.map((cell) => {
-                  const dayTasks = tasksByDueDate.get(cell.iso) || [];
-                  const isToday = cell.iso === todayIso;
+                  <div className="grid grid-cols-7 divide-x divide-y divide-border-subtle">
+                    {calendarCells.map((cell) => {
+                      const dayTasks = tasksByDueDate.get(cell.iso) || [];
+                      const isToday = cell.iso === todayIso;
 
-                  return (
-                    <div
-                      key={cell.iso}
-                      className={`min-h-[120px] p-2 space-y-1.5 ${
-                        cell.inMonth ? "bg-surface" : "bg-page-bg/60"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span
-                          className={`inline-flex h-6 w-6 items-center justify-center rounded-full font-label text-label-sm ${
-                            isToday
-                              ? "bg-foss-green text-on-dark font-semibold"
-                              : cell.inMonth
-                                ? "text-on-surface"
-                                : "text-muted-text"
+                      return (
+                        <div
+                          key={cell.iso}
+                          className={`min-h-[120px] p-2 space-y-1.5 ${
+                            cell.inMonth ? "bg-surface" : "bg-page-bg/60"
                           }`}
                         >
-                          {cell.day}
-                        </span>
-                      </div>
+                          <div className="flex items-center justify-between">
+                            <span
+                              className={`inline-flex h-6 w-6 items-center justify-center rounded-full font-label text-label-sm ${
+                                isToday
+                                  ? "bg-foss-green text-on-dark font-semibold"
+                                  : cell.inMonth
+                                    ? "text-on-surface"
+                                    : "text-muted-text"
+                              }`}
+                            >
+                              {cell.day}
+                            </span>
+                          </div>
 
-                      <div className="space-y-1">
-                        {dayTasks.map((t) => (
-                          <button
-                            key={t.id}
-                            type="button"
-                            onClick={() => setSelectedTaskId(t.id)}
-                            className={`w-full truncate rounded-sm border px-1.5 py-1 text-left text-[11px] font-medium transition hover:border-foss-green ${
-                              STATUS_BADGE[t.status] || STATUS_BADGE.todo
-                            }`}
-                            title={`${t.task_key} · ${t.title}`}
-                          >
-                            <span className="font-mono">{t.task_key}</span> {t.title}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
+                          <div className="space-y-1">
+                            {dayTasks.map((t) => (
+                              <button
+                                key={t.id}
+                                type="button"
+                                onClick={() => setSelectedTaskId(t.id)}
+                                className={`w-full truncate rounded-sm border px-1.5 py-1 text-left text-[11px] font-medium transition hover:border-foss-green ${
+                                  STATUS_BADGE[t.status] || STATUS_BADGE.todo
+                                }`}
+                                title={`${t.task_key} · ${t.title}`}
+                              >
+                                <span className="font-mono">{t.task_key}</span> {t.title}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             </div>
 

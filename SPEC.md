@@ -267,7 +267,7 @@ All tables use SQLite with `PRAGMA foreign_keys=ON` and WAL mode. Columns/constr
 5. **Self-Service Public Registration & Disableable 2FA:** Uninvited users cannot sign up; no user can turn off 2FA.
 6. **Live GitHub/GitLab API Sync & WebSockets:** Repo URLs are metadata links only; UI updates use HTTP requests/refetching rather than WebSockets. `[ASSUMPTION]`
 7. **Backend Event RSVP Management:** Event `RSVP` on *Public Landing Page* is an external link.
-8. **Mobile Native Apps / Offline Mode:** Desktop-first responsive web app only.
+8. **Mobile Native Apps / Offline Mode:** Responsive web application only (fully responsive and usable from 360 px phones to large desktop screens, with zero horizontal page overflow).
 
 ---
 

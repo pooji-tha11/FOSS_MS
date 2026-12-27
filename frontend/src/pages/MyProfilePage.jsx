@@ -186,7 +186,7 @@ export default function MyProfilePage() {
           </p>
         </div>
 
-        <nav aria-label="Settings sections" className="flex items-center gap-6 overflow-x-auto" role="tablist">
+        <nav aria-label="Settings sections" className="flex items-center gap-4 sm:gap-6 overflow-x-auto overscroll-x-contain max-w-full" role="tablist">
           {TABS.map((t) => {
             const active = activeTab === t.id;
             return (
@@ -233,10 +233,10 @@ export default function MyProfilePage() {
           {activeTab === "profile" && (
             <form onSubmit={handleSaveProfile} className="flex flex-col gap-6">
               {/* Identity Circle Card (No avatar upload) */}
-              <div className="bg-surface border border-border-subtle rounded p-6 flex items-center gap-5">
+              <div className="bg-surface border border-border-subtle rounded p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5">
                 <div
                   aria-label={`Avatar initial ${initialLetter}`}
-                  className="w-20 h-20 rounded-full bg-near-black text-on-dark flex items-center justify-center font-headline text-display-lg shrink-0 select-none"
+                  className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-near-black text-on-dark flex items-center justify-center font-headline text-headline-lg sm:text-display-lg shrink-0 select-none"
                 >
                   {initialLetter}
                 </div>
@@ -245,14 +245,14 @@ export default function MyProfilePage() {
                     <h2 className="font-title text-title-md text-on-surface">{fullName}</h2>
                     <StatusBadge label={profileMeta.role_display_name} variant="green" />
                   </div>
-                  <p className="font-mono text-mono-sm text-muted-text">
+                  <p className="font-mono text-mono-sm text-muted-text break-all sm:break-normal">
                     {profileMeta.public_id} · {profileMeta.email}
                   </p>
                 </div>
               </div>
 
               {/* Basic Information */}
-              <section className="bg-surface border border-border-subtle rounded p-6 flex flex-col gap-5">
+              <section className="bg-surface border border-border-subtle rounded p-4 sm:p-6 flex flex-col gap-5">
                 <h2 className="font-title text-title-md text-on-surface">Basic information</h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   <div className="flex flex-col gap-1.5">
@@ -297,7 +297,7 @@ export default function MyProfilePage() {
               </section>
 
               {/* Skills */}
-              <section className="bg-surface border border-border-subtle rounded p-6 flex flex-col gap-4">
+              <section className="bg-surface border border-border-subtle rounded p-4 sm:p-6 flex flex-col gap-4">
                 <div>
                   <h2 className="font-title text-title-md text-on-surface">Skills</h2>
                   <p className="font-body text-body-sm text-muted-text">
@@ -324,7 +324,7 @@ export default function MyProfilePage() {
                     </span>
                   ))}
                 </div>
-                <div className="flex items-center gap-2 max-w-md">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full max-w-md">
                   <input
                     type="text"
                     aria-label="Add a skill"
@@ -337,12 +337,12 @@ export default function MyProfilePage() {
                       }
                     }}
                     placeholder="Add a skill (e.g. Rust, Docker)..."
-                    className="flex-1 px-3 py-2 rounded-sm bg-surface border border-border-subtle text-body-md text-on-surface focus:outline-none focus:border-foss-green"
+                    className="w-full sm:flex-1 px-3 py-2 rounded-sm bg-surface border border-border-subtle text-body-md text-on-surface focus:outline-none focus:border-foss-green"
                   />
                   <button
                     type="button"
                     onClick={addSkill}
-                    className="px-4 py-2 rounded-sm bg-surface border border-near-black font-label text-label-sm text-on-surface hover:bg-page-bg"
+                    className="w-full sm:w-auto px-4 py-2 rounded-sm bg-surface border border-near-black font-label text-label-sm text-on-surface hover:bg-page-bg shrink-0"
                   >
                     Add
                   </button>
@@ -350,7 +350,7 @@ export default function MyProfilePage() {
               </section>
 
               {/* Links */}
-              <section className="bg-surface border border-border-subtle rounded p-6 flex flex-col gap-5">
+              <section className="bg-surface border border-border-subtle rounded p-4 sm:p-6 flex flex-col gap-5">
                 <h2 className="font-title text-title-md text-on-surface">Links</h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   <div className="flex flex-col gap-1.5">
@@ -386,7 +386,7 @@ export default function MyProfilePage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-5 py-2.5 rounded-sm bg-foss-green text-on-dark font-label text-label-lg hover:bg-foss-green-hover disabled:opacity-60"
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-sm bg-foss-green text-on-dark font-label text-label-lg hover:bg-foss-green-hover disabled:opacity-60"
                 >
                   {saving ? "Saving..." : "Save changes"}
                 </button>
@@ -395,9 +395,9 @@ export default function MyProfilePage() {
           )}
 
           {activeTab === "security" && (
-            <section className="bg-surface border border-border-subtle rounded p-6 flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-4">
-                <div className="flex flex-col gap-1">
+            <section className="bg-surface border border-border-subtle rounded p-4 sm:p-6 flex flex-col gap-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+                <div className="flex flex-col gap-1 min-w-0">
                   <h2 className="font-title text-title-md text-on-surface">
                     Two-factor authentication
                   </h2>
@@ -405,7 +405,9 @@ export default function MyProfilePage() {
                     2FA coming soon. Mandatory authenticator app (TOTP) and single-use backup codes will be enabled in Phase 4 before deployment.
                   </p>
                 </div>
-                <StatusBadge label="2FA coming soon" variant="amber" />
+                <div className="shrink-0 self-start sm:self-center">
+                  <StatusBadge label="2FA coming soon" variant="amber" />
+                </div>
               </div>
             </section>
           )}
@@ -413,63 +415,65 @@ export default function MyProfilePage() {
           {activeTab === "notifications" && prefs && (
             <form onSubmit={handleSaveNotifications} className="flex flex-col gap-6">
               <section className="bg-surface border border-border-subtle rounded overflow-hidden">
-                <div className="p-6 border-b border-border-subtle">
+                <div className="p-4 sm:p-6 border-b border-border-subtle">
                   <h2 className="font-title text-title-md text-on-surface">Alert preferences</h2>
                   <p className="font-body text-body-sm text-muted-text">
                     Choose how you want to be notified for club activity.
                   </p>
                 </div>
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-border-subtle bg-page-bg font-label text-label-sm text-muted-text">
-                      <th className="px-6 py-3">Activity</th>
-                      <th className="px-6 py-3 text-center">Email</th>
-                      <th className="px-6 py-3 text-center">In-app</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border-subtle">
-                    {NOTIFICATION_ROWS.map((row) => {
-                      const emailKey = `${row.key}_email`;
-                      const inappKey = `${row.key}_inapp`;
-                      return (
-                        <tr key={row.key}>
-                          <td className="px-6 py-4">
-                            <p className="font-label text-label-lg text-on-surface">{row.title}</p>
-                            <p className="font-body text-body-sm text-muted-text">{row.desc}</p>
-                          </td>
-                          <td className="px-6 py-4 text-center">
-                            <input
-                              type="checkbox"
-                              aria-label={`${row.title} email alert`}
-                              checked={Boolean(prefs[emailKey])}
-                              onChange={(e) =>
-                                setPrefs((p) => ({ ...p, [emailKey]: e.target.checked }))
-                              }
-                              className="h-4 w-4 rounded-sm border-border-subtle text-foss-green focus:ring-foss-green"
-                            />
-                          </td>
-                          <td className="px-6 py-4 text-center">
-                            <input
-                              type="checkbox"
-                              aria-label={`${row.title} in-app alert`}
-                              checked={Boolean(prefs[inappKey])}
-                              onChange={(e) =>
-                                setPrefs((p) => ({ ...p, [inappKey]: e.target.checked }))
-                              }
-                              className="h-4 w-4 rounded-sm border-border-subtle text-foss-green focus:ring-foss-green"
-                            />
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                <div className="w-full overflow-x-auto overscroll-x-contain">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-border-subtle bg-page-bg font-label text-label-sm text-muted-text">
+                        <th className="px-4 sm:px-6 py-3">Activity</th>
+                        <th className="px-3 sm:px-6 py-3 text-center whitespace-nowrap">Email</th>
+                        <th className="px-3 sm:px-6 py-3 text-center whitespace-nowrap">In-app</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border-subtle">
+                      {NOTIFICATION_ROWS.map((row) => {
+                        const emailKey = `${row.key}_email`;
+                        const inappKey = `${row.key}_inapp`;
+                        return (
+                          <tr key={row.key}>
+                            <td className="px-4 sm:px-6 py-3.5 sm:py-4">
+                              <p className="font-label text-label-lg text-on-surface">{row.title}</p>
+                              <p className="font-body text-body-sm text-muted-text">{row.desc}</p>
+                            </td>
+                            <td className="px-3 sm:px-6 py-3.5 sm:py-4 text-center">
+                              <input
+                                type="checkbox"
+                                aria-label={`${row.title} email alert`}
+                                checked={Boolean(prefs[emailKey])}
+                                onChange={(e) =>
+                                  setPrefs((p) => ({ ...p, [emailKey]: e.target.checked }))
+                                }
+                                className="h-4 w-4 rounded-sm border-border-subtle text-foss-green focus:ring-foss-green"
+                              />
+                            </td>
+                            <td className="px-3 sm:px-6 py-3.5 sm:py-4 text-center">
+                              <input
+                                type="checkbox"
+                                aria-label={`${row.title} in-app alert`}
+                                checked={Boolean(prefs[inappKey])}
+                                onChange={(e) =>
+                                  setPrefs((p) => ({ ...p, [inappKey]: e.target.checked }))
+                                }
+                                className="h-4 w-4 rounded-sm border-border-subtle text-foss-green focus:ring-foss-green"
+                              />
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </section>
               <div className="flex justify-end">
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-5 py-2.5 rounded-sm bg-foss-green text-on-dark font-label text-label-lg hover:bg-foss-green-hover disabled:opacity-60"
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-sm bg-foss-green text-on-dark font-label text-label-lg hover:bg-foss-green-hover disabled:opacity-60"
                 >
                   {saving ? "Saving..." : "Save changes"}
                 </button>
@@ -479,35 +483,35 @@ export default function MyProfilePage() {
 
           {activeTab === "sessions" && (
             <section className="bg-surface border border-border-subtle rounded divide-y divide-border-subtle">
-              <div className="p-6">
+              <div className="p-4 sm:p-6">
                 <h2 className="font-title text-title-md text-on-surface">Active sessions</h2>
                 <p className="font-body text-body-sm text-muted-text">
                   Devices currently signed in to your FOSS Club Portal account.
                 </p>
               </div>
               {sessions.length === 0 ? (
-                <div className="p-6 text-body-md text-muted-text">No active sessions found.</div>
+                <div className="p-4 sm:p-6 text-body-md text-muted-text">No active sessions found.</div>
               ) : (
                 sessions.map((s) => (
                   <div
                     key={s.id}
-                    className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                    className="p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                   >
                     <div className="flex items-start gap-3.5 min-w-0">
                       <span
-                        className="material-symbols-outlined text-[22px] text-on-surface mt-0.5"
+                        className="material-symbols-outlined text-[22px] text-on-surface mt-0.5 shrink-0"
                         aria-hidden="true"
                       >
                         laptop_mac
                       </span>
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <p className="font-label text-label-lg text-on-surface truncate">
+                          <p className="font-label text-label-lg text-on-surface break-words">
                             {s.device_label}
                           </p>
                           {s.is_current && <StatusBadge label="Current session" variant="green" />}
                         </div>
-                        <p className="font-mono text-mono-sm text-muted-text">
+                        <p className="font-mono text-mono-sm text-muted-text break-words">
                           {s.ip_address ? `IP ${s.ip_address} · ` : ""}
                           Last active {s.last_seen_at ? new Date(s.last_seen_at).toLocaleString() : "now"}
                         </p>
@@ -516,7 +520,7 @@ export default function MyProfilePage() {
                     <button
                       type="button"
                       onClick={() => handleRevokeSession(s.id)}
-                      className="px-3.5 py-2 rounded-sm bg-surface border border-border-subtle font-label text-label-sm text-status-red hover:bg-status-red-tint shrink-0"
+                      className="w-full sm:w-auto px-3.5 py-2 rounded-sm bg-surface border border-border-subtle font-label text-label-sm text-status-red hover:bg-status-red-tint shrink-0"
                     >
                       Log out of this device
                     </button>

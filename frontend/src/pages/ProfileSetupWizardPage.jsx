@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import BrandMark from "../components/BrandMark.jsx";
+import logoMark from "../assets/logo-mark.png";
 import { useAuth } from "../context/AuthContext.jsx";
 import { apiFetch } from "../utils/api.js";
 
@@ -84,12 +84,10 @@ export default function ProfileSetupWizardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-page-bg flex flex-col">
-      <header className="h-16 bg-surface border-b border-border-subtle px-6 flex items-center justify-between">
+    <div className="h-[100dvh] w-full bg-page-bg flex flex-col overflow-hidden overscroll-none">
+      <header className="h-16 bg-surface border-b border-border-subtle px-4 sm:px-6 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded bg-near-black flex items-center justify-center">
-            <BrandMark size={20} />
-          </div>
+          <img src={logoMark} width={32} height={32} alt="" className="shrink-0" />
           <span className="font-title text-title-md text-on-surface">FOSS Club</span>
         </div>
         <button
@@ -102,11 +100,11 @@ export default function ProfileSetupWizardPage() {
         </button>
       </header>
 
-      <main className="flex-1 flex items-center justify-center p-6">
-        <div className="w-full max-w-2xl flex flex-col gap-6">
+      <main className="flex-1 min-h-0 w-full overflow-y-auto overscroll-contain p-4 sm:p-6">
+        <div className="w-full max-w-2xl mx-auto flex flex-col gap-6">
           {/* 3-Step Progress Indicator */}
           <nav aria-label="Setup steps" className="bg-surface border border-border-subtle rounded p-4">
-            <ol className="grid grid-cols-3 gap-4">
+            <ol className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {[
                 { num: 1, title: "Bio & GitHub", sub: "Introduce yourself" },
                 { num: 2, title: "Skills & Interests", sub: "Pick your stack" },
@@ -144,7 +142,7 @@ export default function ProfileSetupWizardPage() {
           </nav>
 
           {/* Wizard Card */}
-          <section className="bg-surface border border-border-subtle rounded p-8 flex flex-col gap-6">
+          <section className="bg-surface border border-border-subtle rounded p-4 sm:p-8 flex flex-col gap-6">
             {error && (
               <div role="alert" className="px-4 py-3 rounded-sm bg-status-red-tint border border-status-red text-body-sm text-status-red">
                 {error}

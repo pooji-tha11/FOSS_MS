@@ -154,7 +154,7 @@ export default function GlobalSearchPage() {
         </div>
 
         <div className="flex items-center justify-between border-b border-border-subtle gap-4">
-          <div className="flex items-center gap-1 overflow-x-auto">
+          <div className="flex items-center gap-1 overflow-x-auto overscroll-x-contain">
             {TABS.map((tab) => {
               const isActive = activeTab === tab.key;
               return (

@@ -241,7 +241,7 @@ export default function ProjectBoardPage() {
 
   return (
     <AppShell breadcrumb={project ? `Projects / ${project.name} / Board` : "Projects / Board"}>
-      <div className="p-6 max-w-[1440px] mx-auto space-y-5">
+      <div className="p-0 sm:p-2 md:p-6 max-w-[1440px] w-full min-w-0 mx-auto space-y-5">
         {loading && !project ? (
           <div className="space-y-4 animate-pulse">
             <div className="h-24 rounded-md bg-skeleton-base" />
@@ -336,7 +336,7 @@ export default function ProjectBoardPage() {
             {/* Filter Toolbar */}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border-subtle bg-surface px-4 py-3">
               <div className="flex flex-wrap items-center gap-3 flex-1">
-                <div className="relative min-w-[200px] max-w-xs flex-1">
+                <div className="relative w-full sm:min-w-[200px] sm:max-w-xs sm:flex-1">
                   <span
                     className="material-symbols-outlined text-[18px] text-muted-text absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                     aria-hidden="true"
@@ -428,37 +428,34 @@ export default function ProjectBoardPage() {
             </div>
 
             {/* Kanban Columns */}
-            <div
-              className={`grid grid-cols-1 gap-4 md:grid-cols-2 ${
-                visibleColumns.length === 5 ? "xl:grid-cols-5" : "xl:grid-cols-4"
-              }`}
-            >
-              {visibleColumns.map((col) => {
-                const columnTasks = tasksByColumn[col.key] || [];
-                const isDropTarget = dragOverColumn === col.key;
+            <div className="w-full overflow-x-auto overscroll-x-contain pb-2">
+              <div className="flex gap-4 min-w-full">
+                {visibleColumns.map((col) => {
+                  const columnTasks = tasksByColumn[col.key] || [];
+                  const isDropTarget = dragOverColumn === col.key;
 
-                return (
-                  <section
-                    key={col.key}
-                    aria-label={`${col.label} column`}
-                    onDragOver={(e) => {
-                      if (!capabilities.can_edit) return;
-                      e.preventDefault();
-                      e.dataTransfer.dropEffect = "move";
-                      if (dragOverColumn !== col.key) setDragOverColumn(col.key);
-                    }}
-                    onDragLeave={(e) => {
-                      if (!e.currentTarget.contains(e.relatedTarget)) {
-                        setDragOverColumn(null);
-                      }
-                    }}
-                    onDrop={(e) => handleColumnDrop(e, col.key)}
-                    className={`flex min-h-[460px] flex-col rounded-md border p-3 transition-colors duration-state-change ${
-                      isDropTarget
-                        ? "border-foss-green bg-foss-green-tint/40"
-                        : "border-border-subtle bg-page-bg"
-                    }`}
-                  >
+                  return (
+                    <section
+                      key={col.key}
+                      aria-label={`${col.label} column`}
+                      onDragOver={(e) => {
+                        if (!capabilities.can_edit) return;
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = "move";
+                        if (dragOverColumn !== col.key) setDragOverColumn(col.key);
+                      }}
+                      onDragLeave={(e) => {
+                        if (!e.currentTarget.contains(e.relatedTarget)) {
+                          setDragOverColumn(null);
+                        }
+                      }}
+                      onDrop={(e) => handleColumnDrop(e, col.key)}
+                      className={`w-72 sm:w-80 lg:flex-1 lg:min-w-60 shrink-0 flex min-h-[460px] flex-col rounded-md border p-3 transition-colors duration-state-change ${
+                        isDropTarget
+                          ? "border-foss-green bg-foss-green-tint/40"
+                          : "border-border-subtle bg-page-bg"
+                      }`}
+                    >
                     {/* Column Header */}
                     <div className="mb-3 flex items-center justify-between px-1">
                       <div className="flex items-center gap-2">
@@ -629,6 +626,7 @@ export default function ProjectBoardPage() {
                   </section>
                 );
               })}
+              </div>
             </div>
           </>
         ) : null}

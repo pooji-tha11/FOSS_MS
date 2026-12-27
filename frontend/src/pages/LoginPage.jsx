@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
+import logoFull from "../assets/logo-full.png";
 import BrandMark from "../components/BrandMark.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 
@@ -43,17 +44,18 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen grid grid-cols-1 lg:grid-cols-2">
-      {/* Left Half: Near-Black Brand Panel with Blocky Green Geometric Art */}
-      <section className="relative bg-near-black text-on-dark p-10 lg:p-16 flex flex-col justify-between min-h-[320px] lg:min-h-screen overflow-hidden">
+    <div className="h-[100dvh] w-full overflow-y-auto overscroll-none bg-surface">
+      <main className="min-h-[100dvh] w-full grid grid-cols-1 lg:grid-cols-2">
+        {/* Left Half: Near-Black Brand Panel with Blocky Green Geometric Art */}
+        <section className="relative w-full min-w-0 bg-near-black text-on-dark p-6 sm:p-10 lg:p-16 flex flex-col justify-between min-h-0 lg:min-h-[100dvh] overflow-hidden">
         <div className="relative z-10 inline-flex items-center gap-3 w-fit">
-          <BrandMark size={34} />
+          <BrandMark size={44} />
           <span className="font-headline text-headline-md text-on-dark">FOSS Club</span>
         </div>
 
-        <div className="relative z-10 flex flex-col gap-8 my-auto py-10 max-w-md">
+        <div className="relative z-10 flex flex-col gap-6 sm:gap-8 my-auto py-6 sm:py-10 max-w-md">
           <div className="flex flex-col gap-3">
-            <h2 className="font-display text-display-lg text-on-dark">Your club workspace</h2>
+            <h2 className="font-display text-headline-lg sm:text-display-lg text-on-dark">Your club workspace</h2>
             <p className="font-body text-body-md text-on-dark-muted">
               Coordinate sprints, track open issues, and ship campus open-source projects in one place.
             </p>
@@ -81,7 +83,7 @@ export default function LoginPage() {
           FOSS Club Portal · Student Open Source Collective
         </p>
 
-        <div className="pointer-events-none absolute bottom-0 right-0 w-40 h-32" aria-hidden="true">
+        <div className="hidden sm:block pointer-events-none absolute bottom-0 right-0 w-40 h-32" aria-hidden="true">
           <div className="absolute bottom-6 right-8 w-8 h-8 bg-foss-green" />
           <div className="absolute bottom-16 right-16 w-5 h-5 bg-charcoal border border-foss-green" />
           <div className="absolute bottom-4 right-24 w-4 h-4 bg-foss-green-hover" />
@@ -89,8 +91,15 @@ export default function LoginPage() {
       </section>
 
       {/* Right Half: White Login Form */}
-      <section className="bg-surface flex items-center justify-center p-8 lg:p-16">
+      <section className="w-full min-w-0 bg-surface flex items-center justify-center p-6 sm:p-10 lg:p-16">
         <div className="w-full max-w-sm flex flex-col gap-6">
+          <img
+            src={logoFull}
+            width={957}
+            height={1021}
+            alt="FOSS Club, Chennai Institute of Technology"
+            className="hidden lg:block w-36 h-auto self-center"
+          />
           <div className="flex flex-col gap-1.5">
             <span className="font-mono text-mono-sm text-foss-green-hover">
               DEV LOGIN · ENV=development
@@ -183,6 +192,7 @@ export default function LoginPage() {
           </p>
         </div>
       </section>
-    </main>
+      </main>
+    </div>
   );
 }

@@ -78,7 +78,7 @@ function BurndownChart({ burndown }) {
         </div>
       </div>
 
-      <div className="w-full overflow-x-auto">
+      <div className="w-full overflow-x-auto overscroll-x-contain">
         <svg
           viewBox={`0 0 ${width} ${height}`}
           className="w-full min-w-[460px] h-52"

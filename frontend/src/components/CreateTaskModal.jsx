@@ -174,13 +174,13 @@ export default function CreateTaskModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-near-black/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-near-black/50 p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="create-task-modal-title"
     >
-      <div className="w-full max-w-2xl rounded-md border border-border-subtle bg-surface shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between border-b border-border-subtle px-6 py-4">
+      <div className="w-full h-full sm:h-auto sm:max-w-2xl sm:max-h-[90vh] rounded-none sm:rounded-md border border-border-subtle bg-surface shadow-2xl overflow-hidden flex flex-col">
+        <div className="flex items-center justify-between border-b border-border-subtle px-4 sm:px-6 py-4 shrink-0">
           <div>
             <span className="inline-block rounded-sm bg-page-bg border border-border-subtle px-2 py-0.5 font-mono text-mono-sm text-muted-text">
               {activeProject ? activeProject.key : "TASK"}
@@ -204,7 +204,7 @@ export default function CreateTaskModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="max-h-[80vh] overflow-y-auto px-6 py-5 space-y-5">
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4 sm:py-5 space-y-5">
           {error && (
             <div className="rounded-sm border border-status-red/30 bg-status-red-tint px-4 py-3 text-body-sm text-status-red">
               {error}
@@ -410,7 +410,7 @@ export default function CreateTaskModal({
             </div>
           )}
 
-          <div className="flex items-center justify-between border-t border-border-subtle pt-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-border-subtle pt-4">
             <label className="inline-flex items-center gap-2 text-body-sm text-muted-text cursor-pointer">
               <input
                 type="checkbox"

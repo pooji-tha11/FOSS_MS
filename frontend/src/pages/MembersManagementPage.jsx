@@ -173,7 +173,7 @@ export default function MembersManagementPage() {
 
       {/* Search & Filters */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="relative flex-1 max-w-sm">
+        <div className="relative flex-1 w-full md:max-w-sm min-w-0">
           <span
             className="material-symbols-outlined text-[18px] text-muted-text absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
             aria-hidden="true"
@@ -190,12 +190,12 @@ export default function MembersManagementPage() {
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3">
           <select
             aria-label="Filter by role"
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
-            className="px-3 py-2 rounded-sm bg-surface border border-border-subtle text-body-md text-on-surface focus:outline-none focus:border-foss-green"
+            className="w-full sm:w-auto px-3 py-2 rounded-sm bg-surface border border-border-subtle text-body-md text-on-surface focus:outline-none focus:border-foss-green"
           >
             <option value="all">All roles</option>
             <option value="club_admin">Club Admin</option>
@@ -206,7 +206,7 @@ export default function MembersManagementPage() {
             aria-label="Filter by status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 rounded-sm bg-surface border border-border-subtle text-body-md text-on-surface focus:outline-none focus:border-foss-green"
+            className="w-full sm:w-auto px-3 py-2 rounded-sm bg-surface border border-border-subtle text-body-md text-on-surface focus:outline-none focus:border-foss-green"
           >
             <option value="all">All statuses</option>
             <option value="active">Active</option>
@@ -218,7 +218,7 @@ export default function MembersManagementPage() {
 
       {/* Bulk Action Bar */}
       {selectedIds.length > 0 && (
-        <div className="bg-foss-green-tint border border-foss-green rounded px-4 py-2.5 flex items-center justify-between gap-4 relative">
+        <div className="bg-foss-green-tint border border-foss-green rounded px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 relative">
           <span className="font-label text-label-lg text-near-black tabular-nums">
             {selectedIds.length} member{selectedIds.length === 1 ? "" : "s"} selected
           </span>
@@ -232,7 +232,7 @@ export default function MembersManagementPage() {
                 Change role
               </button>
               {bulkRoleOpen && (
-                <div className="absolute right-0 mt-1 w-40 bg-surface border border-border-subtle rounded shadow-md py-1 z-20">
+                <div className="absolute left-0 sm:left-auto sm:right-0 mt-1 w-40 bg-surface border border-border-subtle rounded shadow-md py-1 z-20">
                   <button
                     type="button"
                     onClick={() => handleBulkAction("change_role", "club_admin")}
@@ -261,12 +261,97 @@ export default function MembersManagementPage() {
         </div>
       )}
 
-      {/* Members Table */}
-      <div className="bg-surface border border-border-subtle rounded overflow-visible">
+      {/* Mobile Cards (< md) */}
+      <div className="md:hidden bg-surface border border-border-subtle rounded divide-y divide-border-subtle">
+        {loading ? (
+          <div className="py-8 px-4 text-center text-muted-text">Loading members...</div>
+        ) : members.length === 0 ? (
+          <div className="py-8 px-4 text-center text-muted-text">
+            No members match the current filters.
+          </div>
+        ) : (
+          members.map((m) => {
+            const badge = STATUS_BADGE[m.status] || { label: m.status, variant: "neutral" };
+            const isLastActiveAdmin =
+              m.status === "active" && m.role === "club_admin" && activeAdminCount <= 1;
+            return (
+              <div key={m.id} className="p-4 flex flex-col gap-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${m.full_name} card`}
+                      checked={selectedIds.includes(m.id)}
+                      onChange={() => toggleOne(m.id)}
+                      className="mt-1 rounded-sm border-border-subtle text-foss-green focus:ring-foss-green shrink-0"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setEditingMember(m)}
+                      className="flex items-center gap-3 text-left min-w-0 flex-1"
+                    >
+                      <div className="w-9 h-9 rounded-full bg-near-black text-on-dark flex items-center justify-center font-label text-label-sm shrink-0">
+                        {getInitials(m.full_name)}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="font-medium text-on-surface block truncate">
+                          {m.full_name}
+                        </span>
+                        <span className="font-body text-body-sm text-muted-text block truncate">
+                          {m.email}
+                        </span>
+                      </div>
+                    </button>
+                  </div>
+                  <StatusBadge label={badge.label} variant={badge.variant} />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pl-7 text-[12px] text-muted-text">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-label text-on-surface">{m.role_display_name}</span>
+                    <span>·</span>
+                    <span>{m.projects_count} projects</span>
+                    <span>·</span>
+                    <span>{formatLastActive(m.last_active_at)}</span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setEditingMember(m)}
+                      className="font-label text-label-sm text-foss-green-hover hover:underline"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isLastActiveAdmin}
+                      onClick={() => handleQuickStatus(m)}
+                      className="font-label text-label-sm text-body-text hover:underline disabled:opacity-40"
+                    >
+                      {m.status === "suspended" ? "Reactivate" : "Suspend"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isLastActiveAdmin}
+                      onClick={() => handleQuickRemove(m)}
+                      className="font-label text-label-sm text-status-red hover:underline disabled:opacity-40"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Tablet & Desktop Table (>= md) */}
+      <div className="hidden md:block bg-surface border border-border-subtle rounded overflow-x-auto overscroll-x-contain">
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="border-b border-border-subtle text-muted-text font-label text-label-sm">
-              <th className="py-3 px-4 w-10">
+              <th className="py-3 px-3 lg:px-4 w-10">
                 <input
                   type="checkbox"
                   aria-label="Select all members"
@@ -275,13 +360,13 @@ export default function MembersManagementPage() {
                   className="rounded-sm border-border-subtle text-foss-green focus:ring-foss-green"
                 />
               </th>
-              <th className="py-3 px-4">Member</th>
-              <th className="py-3 px-4">Email</th>
-              <th className="py-3 px-4">Role</th>
-              <th className="py-3 px-4">Projects</th>
-              <th className="py-3 px-4">Last active</th>
-              <th className="py-3 px-4">Status</th>
-              <th className="py-3 px-4 text-right">Actions</th>
+              <th className="py-3 px-3 lg:px-4">Member</th>
+              <th className="hidden lg:table-cell py-3 px-4">Email</th>
+              <th className="py-3 px-3 lg:px-4">Role</th>
+              <th className="hidden xl:table-cell py-3 px-4">Projects</th>
+              <th className="hidden xl:table-cell py-3 px-4">Last active</th>
+              <th className="py-3 px-3 lg:px-4">Status</th>
+              <th className="py-3 px-3 lg:px-4 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border-subtle font-body text-body-md">
@@ -304,7 +389,7 @@ export default function MembersManagementPage() {
                   m.status === "active" && m.role === "club_admin" && activeAdminCount <= 1;
                 return (
                   <tr key={m.id} className="hover:bg-page-bg/60">
-                    <td className="py-3 px-4">
+                    <td className="py-3 px-3 lg:px-4">
                       <input
                         type="checkbox"
                         aria-label={`Select ${m.full_name}`}
@@ -313,7 +398,7 @@ export default function MembersManagementPage() {
                         className="rounded-sm border-border-subtle text-foss-green focus:ring-foss-green"
                       />
                     </td>
-                    <td className="py-3 px-4">
+                    <td className="py-3 px-3 lg:px-4">
                       <button
                         type="button"
                         onClick={() => setEditingMember(m)}
@@ -322,20 +407,29 @@ export default function MembersManagementPage() {
                         <div className="w-8 h-8 rounded-full bg-near-black text-on-dark flex items-center justify-center font-label text-label-sm shrink-0">
                           {getInitials(m.full_name)}
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <span className="font-medium text-on-surface block">{m.full_name}</span>
-                          <span className="font-mono text-[11px] text-muted-text">{m.public_id}</span>
+                          <span className="font-mono text-[11px] text-muted-text block">
+                            {m.public_id}
+                            <span className="lg:hidden font-body"> · {m.email}</span>
+                          </span>
                         </div>
                       </button>
                     </td>
-                    <td className="py-3 px-4 text-muted-text">{m.email}</td>
-                    <td className="py-3 px-4 text-on-surface">{m.role_display_name}</td>
-                    <td className="py-3 px-4 tabular-nums text-muted-text">{m.projects_count}</td>
-                    <td className="py-3 px-4 text-muted-text">{formatLastActive(m.last_active_at)}</td>
-                    <td className="py-3 px-4">
+                    <td className="hidden lg:table-cell py-3 px-4 text-muted-text">{m.email}</td>
+                    <td className="py-3 px-3 lg:px-4 text-on-surface whitespace-nowrap">
+                      {m.role_display_name}
+                    </td>
+                    <td className="hidden xl:table-cell py-3 px-4 tabular-nums text-muted-text">
+                      {m.projects_count}
+                    </td>
+                    <td className="hidden xl:table-cell py-3 px-4 text-muted-text whitespace-nowrap">
+                      {formatLastActive(m.last_active_at)}
+                    </td>
+                    <td className="py-3 px-3 lg:px-4">
                       <StatusBadge label={badge.label} variant={badge.variant} />
                     </td>
-                    <td className="py-3 px-4 text-right relative">
+                    <td className="py-3 px-3 lg:px-4 text-right relative">
                       <button
                         type="button"
                         aria-label={`Actions for ${m.full_name}`}

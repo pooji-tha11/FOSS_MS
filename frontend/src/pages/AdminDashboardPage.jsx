@@ -160,23 +160,23 @@ export default function AdminDashboardPage() {
         )}
 
         {/* Admin KPI Row */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
           <StatCard
             label="Total Members"
             value={String(kpis.total_members)}
-            subtitle={`${kpis.invited_members} invited`}
+            subtext={`${kpis.invited_members} invited`}
             icon="group"
           />
           <StatCard
             label="Active Projects"
             value={String(kpis.active_projects)}
-            subtitle={`${kpis.archived_projects} archived`}
+            subtext={`${kpis.archived_projects} archived`}
             icon="workspaces"
           />
           <StatCard
             label="Open Tickets"
             value={String(kpis.open_tickets)}
-            subtitle={`${kpis.urgent_open_tickets} urgent`}
+            subtext={`${kpis.urgent_open_tickets} urgent`}
             icon="inbox"
           />
           <StatCard
@@ -193,9 +193,9 @@ export default function AdminDashboardPage() {
 
         {/* Chart + Attention */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <section className="lg:col-span-7 bg-surface border border-border-subtle rounded-md p-5 space-y-4">
-            <div className="flex items-start justify-between gap-2 pb-3 border-b border-border-subtle">
-              <div>
+          <section className="lg:col-span-7 min-w-0 bg-surface border border-border-subtle rounded-md p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-border-subtle">
+              <div className="min-w-0">
                 <h2 className="font-headline text-headline-md text-on-surface">
                   Tasks completed per week
                 </h2>
@@ -203,20 +203,20 @@ export default function AdminDashboardPage() {
                   Last 6 weeks across all active club projects
                 </p>
               </div>
-              <span className="font-mono text-mono-sm px-2.5 py-1 rounded-full bg-foss-green-tint text-foss-green-hover">
+              <span className="font-mono text-mono-sm px-2.5 py-1 rounded-full bg-foss-green-tint text-foss-green-hover shrink-0">
                 Avg {velocity.avg_per_week} / wk
               </span>
             </div>
 
-            <div className="grid grid-cols-6 gap-3 pt-4 items-end h-44">
+            <div className="grid grid-cols-6 gap-2 sm:gap-3 pt-4 items-end h-44">
               {(velocity.weeks || []).map((w) => {
                 const heightPct = Math.round((w.completed_count / maxWeekVal) * 100);
                 return (
-                  <div key={w.label} className="flex flex-col items-center justify-end h-full gap-1.5">
+                  <div key={w.label} className="flex flex-col items-center justify-end h-full gap-1.5 min-w-0">
                     <span className="font-mono text-[11px] text-on-surface">
                       {w.completed_count}
                     </span>
-                    <div className="w-full max-w-[44px] flex-1 bg-page-bg rounded-sm flex items-end overflow-hidden border border-border-subtle">
+                    <div className="w-full sm:max-w-12 flex-1 bg-page-bg rounded-sm flex items-end overflow-hidden border border-border-subtle">
                       <div
                         className="w-full bg-foss-green transition-all"
                         style={{ height: `${Math.max(4, heightPct)}%` }}
@@ -229,7 +229,7 @@ export default function AdminDashboardPage() {
             </div>
           </section>
 
-          <section className="lg:col-span-5 bg-surface border border-border-subtle rounded-md p-5 space-y-4">
+          <section className="lg:col-span-5 min-w-0 bg-surface border border-border-subtle rounded-md p-4 sm:p-5 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
               <h2 className="font-headline text-headline-md text-on-surface">
                 Needs your attention
@@ -266,14 +266,14 @@ export default function AdminDashboardPage() {
 
         {/* Projects at a glance + Recent Audit Activity */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <section className="lg:col-span-7 bg-surface border border-border-subtle rounded-md overflow-hidden">
-            <div className="px-5 py-4 border-b border-border-subtle flex items-center justify-between">
+          <section className="lg:col-span-7 min-w-0 bg-surface border border-border-subtle rounded-md overflow-hidden">
+            <div className="px-4 sm:px-5 py-4 border-b border-border-subtle flex items-center justify-between gap-2">
               <h2 className="font-headline text-headline-md text-on-surface">
                 Projects at a glance
               </h2>
               <Link
                 to="/admin/projects"
-                className="font-label text-label-sm text-foss-green-hover hover:underline"
+                className="font-label text-label-sm text-foss-green-hover hover:underline shrink-0"
               >
                 View all
               </Link>
@@ -283,60 +283,101 @@ export default function AdminDashboardPage() {
                 No active projects found.
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-border-subtle bg-page-bg text-[12px] font-label text-muted-text">
-                      <th className="py-2.5 px-4 font-medium">Project</th>
-                      <th className="py-2.5 px-4 font-medium">Lead</th>
-                      <th className="py-2.5 px-4 font-medium">Progress</th>
-                      <th className="py-2.5 px-4 font-medium text-right">Health</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border-subtle text-body-sm">
-                    {projects.map((p) => {
-                      const hb = healthBadge(p.health);
-                      return (
-                        <tr key={p.id} className="hover:bg-page-bg">
-                          <td className="py-3 px-4">
+              <>
+                <div className="md:hidden divide-y divide-border-subtle">
+                  {projects.map((p) => {
+                    const hb = healthBadge(p.health);
+                    return (
+                      <div key={p.id} className="p-4 space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
                             <Link
                               to={`/projects/${p.id}`}
-                              className="font-label text-on-surface hover:text-foss-green-hover"
+                              className="font-label text-label-lg text-on-surface hover:text-foss-green-hover block truncate"
                             >
                               {p.name}
                             </Link>
-                          </td>
-                          <td className="py-3 px-4 text-body-text">{p.lead_name}</td>
-                          <td className="py-3 px-4">
-                            <div className="flex items-center gap-2">
-                              <div className="w-20 h-1.5 bg-page-bg rounded-full overflow-hidden">
-                                <div
-                                  className="h-full bg-foss-green rounded-full"
-                                  style={{ width: `${p.progress_pct}%` }}
-                                />
+                            <p className="font-body text-[12px] text-muted-text">
+                              Lead: {p.lead_name}
+                            </p>
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 rounded-full font-label text-[11px] border shrink-0 ${hb.cls}`}
+                          >
+                            {hb.label}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1 h-1.5 bg-page-bg rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-foss-green rounded-full"
+                              style={{ width: `${p.progress_pct}%` }}
+                            />
+                          </div>
+                          <span className="font-mono text-[12px] text-muted-text">
+                            {p.progress_pct}%
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="hidden md:block w-full overflow-x-auto overscroll-x-contain">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-border-subtle bg-page-bg text-[12px] font-label text-muted-text">
+                        <th className="py-2.5 px-4 font-medium">Project</th>
+                        <th className="py-2.5 px-4 font-medium">Lead</th>
+                        <th className="py-2.5 px-4 font-medium">Progress</th>
+                        <th className="py-2.5 px-4 font-medium text-right">Health</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border-subtle text-body-sm">
+                      {projects.map((p) => {
+                        const hb = healthBadge(p.health);
+                        return (
+                          <tr key={p.id} className="hover:bg-page-bg">
+                            <td className="py-3 px-4">
+                              <Link
+                                to={`/projects/${p.id}`}
+                                className="font-label text-on-surface hover:text-foss-green-hover"
+                              >
+                                {p.name}
+                              </Link>
+                            </td>
+                            <td className="py-3 px-4 text-body-text">{p.lead_name}</td>
+                            <td className="py-3 px-4">
+                              <div className="flex items-center gap-2">
+                                <div className="w-20 h-1.5 bg-page-bg rounded-full overflow-hidden">
+                                  <div
+                                    className="h-full bg-foss-green rounded-full"
+                                    style={{ width: `${p.progress_pct}%` }}
+                                  />
+                                </div>
+                                <span className="font-mono text-[12px] text-muted-text">
+                                  {p.progress_pct}%
+                                </span>
                               </div>
-                              <span className="font-mono text-[12px] text-muted-text">
-                                {p.progress_pct}%
+                            </td>
+                            <td className="py-3 px-4 text-right whitespace-nowrap">
+                              <span
+                                className={`px-2 py-0.5 rounded-full font-label text-[11px] border ${hb.cls}`}
+                              >
+                                {hb.label}
                               </span>
-                            </div>
-                          </td>
-                          <td className="py-3 px-4 text-right">
-                            <span
-                              className={`px-2 py-0.5 rounded-full font-label text-[11px] border ${hb.cls}`}
-                            >
-                              {hb.label}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </section>
 
-          <section className="lg:col-span-5 bg-surface border border-border-subtle rounded-md overflow-hidden">
+          <section className="lg:col-span-5 min-w-0 bg-surface border border-border-subtle rounded-md overflow-hidden">
             <div className="px-5 py-4 border-b border-border-subtle flex items-center justify-between">
               <h2 className="font-headline text-headline-md text-on-surface">
                 Recent activity
@@ -372,7 +413,7 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* Announcements Management (Club Admin Only) */}
-        <section className="bg-surface border border-border-subtle rounded-md p-5 space-y-5">
+        <section className="bg-surface border border-border-subtle rounded-md p-4 sm:p-5 space-y-5">
           <div className="pb-3 border-b border-border-subtle">
             <h2 className="font-headline text-headline-md text-on-surface">
               Club Announcements
@@ -383,7 +424,7 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <form onSubmit={handleCreateAnnouncement} className="lg:col-span-5 space-y-3">
+            <form onSubmit={handleCreateAnnouncement} className="lg:col-span-5 min-w-0 space-y-3">
               <div>
                 <label className="block font-label text-label-sm text-on-surface mb-1">
                   Title (optional)
@@ -443,7 +484,7 @@ export default function AdminDashboardPage() {
               </button>
             </form>
 
-            <div className="lg:col-span-7 space-y-3">
+            <div className="lg:col-span-7 min-w-0 space-y-3">
               {announcements.length === 0 ? (
                 <div className="p-8 border border-border-subtle rounded-sm text-center text-body-sm text-muted-text">
                   No announcements posted yet.
@@ -452,7 +493,7 @@ export default function AdminDashboardPage() {
                 announcements.map((a) => (
                   <div
                     key={a.id}
-                    className="p-3.5 rounded-sm border border-border-subtle bg-page-bg flex items-start justify-between gap-3"
+                    className="p-3.5 rounded-sm border border-border-subtle bg-page-bg flex flex-col sm:flex-row sm:items-start justify-between gap-3"
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">

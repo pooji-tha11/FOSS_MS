@@ -2,7 +2,8 @@ import { Link } from "react-router-dom";
 
 export default function AccessDeniedPage() {
   return (
-    <main className="relative min-h-screen w-full bg-surface flex flex-col items-center justify-center p-8">
+    <div className="h-[100dvh] w-full overflow-y-auto overscroll-none bg-surface">
+      <main className="relative min-h-[100dvh] w-full bg-surface flex flex-col items-center justify-center p-6 sm:p-8">
       <div className="max-w-md w-full flex flex-col items-center text-center gap-6">
         <div className="inline-flex items-center px-3 py-1 rounded-sm bg-foss-green-tint border border-foss-green">
           <span className="font-mono text-mono-sm text-near-black">403</span>
@@ -20,6 +21,7 @@ export default function AccessDeniedPage() {
           Back to dashboard
         </Link>
       </div>
-    </main>
+      </main>
+    </div>
   );
 }
